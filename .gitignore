@@ -1,0 +1,25 @@
+# dependencies / build output
+node_modules/
+web/dist/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# pipeline data artifacts — never committed (see IMPLEMENTATION.md §6)
+pipeline/input/
+pipeline/output/
+
+# environment & secrets
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# vercel
+.vercel/
