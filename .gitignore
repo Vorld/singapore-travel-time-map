@@ -10,6 +10,7 @@ __pycache__/
 # pipeline data artifacts — never committed (see IMPLEMENTATION.md §6)
 pipeline/input/
 pipeline/output/
+pipeline/.jdk/
 
 # environment & secrets
 .env
