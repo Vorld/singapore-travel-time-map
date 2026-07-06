@@ -3,7 +3,10 @@ name = "pipeline"
 version = "0.1.0"
 description = "Offline travel-time precomputation pipeline (IMPLEMENTATION.md §4)"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "r5py>=1.0",
+    "geopandas>=1.0",
+]
 
 [dependency-groups]
 dev = ["ruff>=0.11"]
