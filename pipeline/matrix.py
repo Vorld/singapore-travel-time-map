@@ -26,7 +26,6 @@ def compute_matrix(network, origins: gpd.GeoDataFrame, destinations: gpd.GeoData
         percentiles=[config.PERCENTILE],
         transport_modes=[TransportMode.TRANSIT, TransportMode.WALK],
         max_time=datetime.timedelta(minutes=config.MAX_TRIP_MINUTES),
-        # No max_time_walking: r5 applies it to direct walks too, which would
-        # truncate the pure-walk area around the origin (not just stop access).
+        max_time_walking=datetime.timedelta(minutes=config.MAX_WALK_MINUTES),
         speed_walking=config.WALK_SPEED_KMH,
     )

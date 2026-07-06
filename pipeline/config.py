@@ -25,7 +25,11 @@ PERCENTILE = 50
 
 # --- Trip limits ---
 MAX_TRIP_MINUTES = 180
-MAX_WALK_MINUTES = 15
+# r5 applies the walk cap to ALL walking, including walk-only trips — a low
+# value truncates the pure-walk area around home. Kept equal to the trip cap
+# so it never binds; lower deliberately (and re-run) if we ever want to model
+# a walk-tolerance limit.
+MAX_WALK_MINUTES = MAX_TRIP_MINUTES
 WALK_SPEED_KMH = 4.8
 
 # --- Data contract (IMPLEMENTATION.md §3) ---
