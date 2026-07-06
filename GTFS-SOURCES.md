@@ -108,8 +108,8 @@ and the two Tanah Merah "CG" rows dropped (10 s cross-platform to the Changi bra
 shares stop EW4 in our feed — the transfer is implicit). Every remaining code verified
 against the current network. Marina Bay and Bayfront have full directed-pair coverage.
 
-Still open before use: buffer policy — raw values are best-case walks (10 s cross-platform);
-add slack (e.g. +30–60 s) so isochrones aren't best-case-only.
+**Decision (Venu, 2026-07-06):** no buffer — the measured walk times go into
+`transfers.txt` `min_transfer_time` as-is; the data is taken to be high quality.
 
 ## Gaps and modeling we own
 
