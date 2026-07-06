@@ -38,8 +38,8 @@ def test_headways_cover_every_route():
     assert h["BPL"] > h["BP"]  # the BP ring is published sparser than the stem
 
 
-def test_ns15_hops_split_the_measured_through_time():
+def test_ns15_hops_are_measured():
     ns = next(p for p in topology.patterns() if p.route_id == "NS")
     hops = dict(zip(topology.hops(ns), rail_times.hop_minutes(ns)))
-    assert hops[("NS14", "NS15")] + hops[("NS15", "NS16")] == pytest.approx(10)
-    assert hops[("NS14", "NS15")] > hops[("NS15", "NS16")]  # Khatib gap is longer
+    assert hops[("NS14", "NS15")] == pytest.approx(8)  # Khatib gap is long
+    assert hops[("NS15", "NS16")] == pytest.approx(2)

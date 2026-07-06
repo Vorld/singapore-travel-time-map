@@ -25,9 +25,10 @@ class Station:
     lon: float
 
 
-# Open stations missing from SimplyGo's station list (their site bug — the
-# LTA index has them). Coordinates still resolve from the DataMall shapes.
-_SUPPLEMENTS = {("NS15",): "Yio Chu Kang"}
+# Escape hatch for open stations absent from SimplyGo's list. Currently
+# empty: the one apparent case (NS15) turned out to be a scrape-parser bug,
+# fixed in scripts/extract. Coordinates resolve from the DataMall shapes.
+_SUPPLEMENTS: dict[tuple[str, ...], str] = {}
 
 
 def _normalize(name: str) -> str:

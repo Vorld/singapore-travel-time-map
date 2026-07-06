@@ -149,7 +149,7 @@ be rerun). Extracted 2026-07-06:
 |---|---|
 | `lta-map/index.xml` + `{LINE}/{CODE}.html` | 182 raw station fragments (first/last train, frequencies, peak periods). `MISSING.txt`: DT36 listed in the index but 404s (unopened DTL extension) |
 | `simplygo/stations.csv` | SimplyGo numeric ID ↔ station name ↔ station codes (the concordance seed) |
-| `simplygo/travel_times.csv` | Station-pair travel times: per-line terminus profiles from both ends, all adjacent pairs both directions, all pairs within LRT petals/branches, + 150 random cross-line validation pairs |
+| `simplygo/travel_times.csv` | Station-pair travel times (1,175): per-line terminus profiles from both ends, all adjacent pairs both directions, all pairs within LRT petals/branches, + 150 random cross-line validation pairs |
 | `simplygo/raw_html.tar.gz` | Every raw response, re-parseable without re-scraping |
 | `transfers/transfer_times.xlsx` + `timing.csv` + `remarks.txt` | Vendored interchange transfer sheet (70 directional rows after normalization + 34 remarks); xlsx preserves the original |
 | `datamall-static/*.zip` | Train Station, Train Station Exit, Station Codes/Chinese Names, Bus Stop Location shapefiles (keyless downloads) |

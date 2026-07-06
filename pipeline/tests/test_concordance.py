@@ -3,8 +3,9 @@ from gtfs import concordance
 
 def test_all_stations_resolve():
     stations = concordance.stations()
-    assert len(stations) == 184  # 183 from SimplyGo + supplemented NS15
+    assert len(stations) == 184
     assert all(s.lat and s.lon for s in stations)
+    assert all(s.simplygo_id for s in stations)
     assert concordance.by_code()["NS15"].name == "Yio Chu Kang"
 
 

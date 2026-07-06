@@ -1170,3 +1170,7 @@ from_id,to_id,from_codes,to_codes,kind,minutes
 9,10,NS23,NS24/NE6/CC1,NS-adjacent,1
 9,23,NS23,NS14,validation-sample,27
 9,8,NS23,NS22/TE14,NS-adjacent,1
+23,1,NS14,NS15,NS-adjacent,8
+1,23,NS15,NS14,NS-adjacent,8
+1,2,NS15,NS16,NS-adjacent,2
+2,1,NS16,NS15,NS-adjacent,2

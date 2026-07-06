@@ -41,7 +41,13 @@ LOOPS = {"BP": ("BP13", "BP6")}
 
 
 def parse_stations(html: str):
-    opts = set(re.findall(r'<option value="(\d+)">([^<]+)</option>', html))
+    # Scope to the boarding-station select only: the page's other dropdowns
+    # (e.g. "Search By") reuse small numeric values, and mixing them in once
+    # silently overwrote station id 1 (Yio Chu Kang) with a junk entry.
+    select = re.search(
+        r'<select id="BoardingStation".*?</select>', html, re.DOTALL
+    ).group(0)
+    opts = set(re.findall(r'<option value="(\d+)">([^<]+)</option>', select))
     stations = {}
     for sid, name in opts:
         name = name.strip()
