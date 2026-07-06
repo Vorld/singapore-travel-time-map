@@ -54,8 +54,8 @@ uv run pytest
 Inputs (gitignored, ~360 MB total) go in `pipeline/input/`:
 
 - `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
-- `singapore-gtfs.zip` — [singapore-gtfs-2026](https://github.com/thecrapone/singapore-gtfs-2026)
-  (generated from LTA DataMall; regenerable with their scripts + a DataMall key)
+- `singapore-gtfs.zip` — built by our GTFS builder from the primary data in
+  `data/raw/` (sources, method, and validation gates: `GTFS-SOURCES.md`)
 
 ```sh
 uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
