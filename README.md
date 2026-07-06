@@ -24,8 +24,20 @@ cd web
 npm install
 npm run dev     # local dev server
 npm run lint
+npm run test    # vitest unit tests (lib/)
 npm run build
 ```
+
+The app reads the dataset from `VITE_DATA_BASE_URL` (unset → `/data`, i.e. files in
+`web/public/data/`). For local dev, generate a coarse dataset and copy it in:
+
+```sh
+(cd pipeline && uv run python run.py --cell-size 500)   # ~20 min, all land origins
+mkdir -p web/public/data && cp -r pipeline/output/* web/public/data/
+```
+
+Production (Vercel) sets `VITE_DATA_BASE_URL` to the R2 public URL, e.g.
+`https://<bucket-host>/v1`.
 
 ## Pipeline
 

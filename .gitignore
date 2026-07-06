@@ -24,3 +24,6 @@ pipeline/.jdk/
 
 # vercel
 .vercel/
+
+# local dev dataset for the web app (copy of pipeline output)
+web/public/data/
