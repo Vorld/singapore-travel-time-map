@@ -20,16 +20,18 @@ def _hhmmss(seconds: int) -> str:
 def stops() -> list[dict]:
     rows = []
     for station in concordance.stations():
-        rows.append(
-            {
-                "stop_id": station.parent_id,
-                "stop_name": station.name,
-                "stop_lat": station.lat,
-                "stop_lon": station.lon,
-                "location_type": 1,
-                "parent_station": "",
-            }
-        )
+        multi = len(station.codes) > 1
+        if multi:  # single-code stations need no parent (id would collide)
+            rows.append(
+                {
+                    "stop_id": station.parent_id,
+                    "stop_name": station.name,
+                    "stop_lat": station.lat,
+                    "stop_lon": station.lon,
+                    "location_type": 1,
+                    "parent_station": "",
+                }
+            )
         for code in station.codes:
             rows.append(
                 {
@@ -38,7 +40,7 @@ def stops() -> list[dict]:
                     "stop_lat": station.lat,
                     "stop_lon": station.lon,
                     "location_type": 0,
-                    "parent_station": station.parent_id,
+                    "parent_station": station.parent_id if multi else "",
                 }
             )
     return rows

@@ -1,6 +1,10 @@
 # Building our own Singapore GTFS — sources, data, and gaps
 
-**Status:** planning. Sources below were verified live on 2026-07-06 unless noted.
+**Status:** built and validated. `pipeline/gtfs/` turns `data/raw/` into
+`pipeline/input/singapore-gtfs.zip` (`uv run python -m gtfs.build`); all structural gates
+pass, r5 loads the feed, and routing the 150 held-out SimplyGo pairs lands at median +4 min
+vs SimplyGo (p10 +0, p90 +7 — the offset is r5's honest initial wait + street access).
+Sources below were verified live on 2026-07-06 unless noted.
 
 ## Why
 
