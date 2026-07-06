@@ -19,7 +19,7 @@ The system has two halves that never run at the same time and share only a data 
 ```
 OFFLINE (run occasionally, on your machine)
 ────────────────────────────────────────────────────────────────
-LTA DataMall ──► community GTFS feed ─┐
+primary data ──► our GTFS builder ────┐   (sources & method: GTFS-SOURCES.md)
                                       ├─► r5py builds multimodal network
 BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
@@ -60,9 +60,13 @@ One repository, two independent projects plus docs:
 singapore-travel-time-map/
 ├── PRD.md
 ├── IMPLEMENTATION.md          ← this file
+├── GTFS-SOURCES.md            ← GTFS data sources, methods, and decisions
 ├── README.md                  ← quickstart for both halves
 ├── .gitignore                 ← excludes pipeline/input/, pipeline/output/, web env files
 ├── .github/workflows/ci.yml   ← typecheck + lint + build (web), lint (pipeline)
+│
+├── data/raw/                  ← committed one-time primary-data extracts (GTFS-SOURCES.md)
+├── scripts/extract/           ← the scrapers that filled data/raw/; not expected to rerun
 │
 ├── pipeline/                  ← Python 3.12, managed with uv. Never deployed.
 │   ├── pyproject.toml
@@ -73,7 +77,8 @@ singapore-travel-time-map/
 │   ├── pack.py                ← matrix rows → per-origin .bin files + meta.json
 │   ├── upload.py              ← sync output/ to R2 (rclone or boto3)
 │   ├── run.py                 ← orchestrator: grid → network → matrix → pack
-│   ├── input/                 ← downloaded .pbf + GTFS zip (gitignored)
+│   ├── gtfs/                  ← GTFS builder: data/raw → input/singapore-gtfs.zip (§4)
+│   ├── input/                 ← downloaded .pbf + built GTFS zip (gitignored)
 │   └── output/                ← .bin files + meta.json (gitignored)
 │
 └── web/                       ← Vite + React + TypeScript. Deployed to Vercel.
@@ -161,8 +166,26 @@ No header, no compression in the file itself — R2/CDN gzip handles that. Decod
 | Input | Source | Notes |
 |---|---|---|
 | Walking network | [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) (`Singapore.osm.pbf`, ~37 MB, refreshed weekly) | Pre-cropped to Singapore — no `osmium` step. Fallback if BBBike disappears: Geofabrik `malaysia-singapore-brunei` + crop |
-| Transit schedules | [singapore-gtfs-2026](https://github.com/thecrapone/singapore-gtfs-2026) release zip | Bus + MRT/LRT generated from LTA DataMall. Later: regenerate ourselves with a DataMall key using their scripts — same output format, zero code change here |
+| Transit schedules | Our own GTFS, built from primary data in `data/raw/` — see `GTFS-SOURCES.md` | The community feed we started with proved structurally broken (interchanges unserved, no LRT trips, no transfers.txt); we build from LTA/operator sources directly. Same `pipeline/input/singapore-gtfs.zip` contract, zero code change here |
 | Land boundary | OneMap / data.gov.sg Singapore boundary polygon | Used by `grid.py` to clip cells to land |
+
+### GTFS builder (`pipeline/gtfs/`)
+
+Turns the committed extracts in `data/raw/` into `input/singapore-gtfs.zip`, fully offline —
+the builder never touches the network. Sources, derivation methods, and decisions live in
+`GTFS-SOURCES.md`; the module split mirrors them:
+
+- `concordance.py` — one station registry joining LTA codes, combined interchange codes,
+  SimplyGo IDs, and shapefile coordinates. Everything else keys off it.
+- `rail_times.py` — per-line hop times from SimplyGo adjacent pairs (LRT petals fitted from
+  all-pair times); `headways.py` — averaged per-line headways from the LTA map fragments.
+- `rail.py` / `bus.py` — assemble stops (parent + per-line children), routes, frequency-based
+  trips, stop_times, transfers (rail); bus stop_times from first-bus differencing with a
+  distance-curve fallback.
+- `checks.py` — structural gates that must pass before the zip is written: every stop served,
+  every route has trips, every interchange crossable (the exact failures of the community
+  feed we replaced), plus MobilityData validator in CI.
+- `build.py` — orchestrator: registry → rail → bus → checks → zip.
 
 ### Parameters (all in `config.py`, nowhere else)
 
@@ -269,6 +292,7 @@ Each milestone = one GitHub issue, done in order. M1 gates everything: it valida
 - **M3 — Core map experience.** MapView with OneMap tiles, tap-to-select home, snap + fetch + decode, time slider, boundary rendering. This is the PRD's core loop working end-to-end against real R2 data.
 - **M4 — Location inputs + states.** OneMap search box (address/postal code), browser geolocation, empty state, error state, all PRD §10 copy.
 - **M5 — Share + mobile polish.** URL state hydration, share button (copy link / native share sheet), mobile layout pass, walkthrough of PRD §16 success criteria.
+- **M6 — Own GTFS feed.** The community feed proved structurally broken (see GTFS-SOURCES.md), invalidating M1/M2 outputs. Extract primary data once into `data/raw/` (done), build `pipeline/gtfs/` per §4, pass the structural gates, then re-run the M1 eyeball spike and the M2 full matrix on the new feed.
 
 Deferred by design (PRD §6): heatmap mode (the `.bin` grid already contains it — render with a color ramp later), comparison mode, everything else on the out-of-scope list.
 
