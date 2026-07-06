@@ -113,12 +113,20 @@ against the current network. Marina Bay and Bayfront have full directed-pair cov
 
 ## Gaps and modeling we own
 
-1. **Bus run times** — nobody publishes bus schedules in Singapore (buses are headway-run).
-   Model: hop time = `BusRoutes` cumulative-distance delta ÷ a flat **19 km/h commercial
-   speed** (includes dwell/traffic; slightly conservative vs LTA's reported low-20s averages,
-   fitting a peak-ish departure), small hops floored at ~30 s. Waiting cost comes separately
-   from averaged `BusServices` headways. Later calibratable against the real-time Bus Arrival
-   API. This is the weakest data in the feed — same for everyone.
+1. **Bus run times** — nobody publishes bus timetables in Singapore, but `BusRoutes` carries
+   per-stop **first-bus times**, and the first departure is a single vehicle passing every
+   stop — so differencing along the route gives *measured* scheduled run times (the
+   first-train trick, valid here because one bus starts at one terminal).
+   - **Primary:** use the `WD_FirstBus` cumulative timeline directly as the trip's relative
+     `stop_times` (464/783 route-directions have fully monotonic chains; segments of the
+     rest are recoverable by breaking at decreases, which mark short-working trips).
+   - **Fallback** for broken segments/missing times: a distance-dependent speed curve fitted
+     from the ~24k measured hops (median 15 km/h for ≤1 km hops, 31 km/h for >3 km hops —
+     express/highway stretches are captured automatically, no service classification needed).
+   - No flat-speed assumption anywhere. Caveat: first buses run ~05:00, so these times are
+     free-flow schedules (with LTA's built-in padding); if daytime isochrones look too
+     generous along bus corridors, a peak slowdown factor is the knob — but start without.
+   Waiting cost comes separately from averaged `BusServices` headways.
 2. **Whole-minute granularity** on SimplyGo times — mitigated by cumulative-profile scraping.
 3. **Station ID concordance** — we must build one mapping table joining LTA station codes
    (`NS1`), combined map codes (`EW24-NS1`), SimplyGo numeric IDs (`306`), and shapefile
