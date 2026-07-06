@@ -243,7 +243,7 @@ Lightweight, solo-dev shaped:
 
 - **Issue → branch → PR → merge to `main`.** Issues are milestone-sized (see §8), not micro-tasks. One concern per PR; small diffs.
 - **CI on every PR** (GitHub Actions): `web/` — `tsc --noEmit`, `eslint`, `vite build`; `pipeline/` — `ruff check`. Vercel posts a preview URL on each PR.
-- **Self-merge when CI is green** and the preview looks right. No review ceremony.
+- **Every PR is reviewed by Venu before merge.** Green CI is necessary but not sufficient — no auto-merge, and no one merges on his behalf. He reviews the diff and the Vercel preview, then merges himself (merge commit or rebase, never squash — §7 commits).
 - `main` is always deployable; production deploys automatically on merge.
 
 ### Commits: strict Conventional Commits, small and frequent
