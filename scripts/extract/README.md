@@ -12,4 +12,5 @@ Run any script with `uv run --with requests,openpyxl python scripts/extract/<nam
 | `extract_simplygo.py` | SimplyGo station-pair travel times | ~1,170 POSTs at 4/s: per-line terminus profiles, all adjacent pairs both ways, all pairs in LRT petals/branches, 150 random cross-line validation pairs |
 | `extract_transfers.py` | Interchange transfer-time Google Sheet | Normalizes codes to the current network (CE→CC renames, CG rows dropped) — xlsx keeps the original |
 | `extract_datamall_static.py` | DataMall geospatial zips | Keyless static downloads |
+| `extract_datamall_bus.py` | DataMall bus APIs (BusStops/BusRoutes/BusServices) | Needs `DATAMALL_ACCOUNT_KEY` in `.env`; pages 500 records per call |
 | `check_simplygo.py` | — (validation only) | Sanity gates on the extracted travel times: hop ranges, direction symmetry, profile monotonicity (info-level; see docstring) |

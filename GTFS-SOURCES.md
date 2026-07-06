@@ -141,9 +141,9 @@ be rerun). Extracted 2026-07-06:
 | `simplygo/raw_html.tar.gz` | Every raw response, re-parseable without re-scraping |
 | `transfers/transfer_times.xlsx` + `timing.csv` + `remarks.txt` | Vendored interchange transfer sheet (70 directional rows after normalization + 34 remarks); xlsx preserves the original |
 | `datamall-static/*.zip` | Train Station, Train Station Exit, Station Codes/Chinese Names, Bus Stop Location shapefiles (keyless downloads) |
+| `datamall-bus/*.csv` | Full `BusStops` (5,205), `BusRoutes` (26,799), `BusServices` (796) API dumps; referential integrity verified |
 
-Still to extract (needs a free DataMall API key): `BusStops`, `BusRoutes`, `BusServices` API
-dumps for the bus half of the feed.
+Extraction is **complete** — the builder needs nothing further from the network.
 
 ## Validation gates (the checks the old feed would have failed)
 
