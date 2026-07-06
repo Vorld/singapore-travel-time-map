@@ -9,10 +9,15 @@ body {
   font-family: system-ui, sans-serif;
 }
 
-.app,
-.map {
+.app {
   position: fixed;
   inset: 0;
+}
+
+/* height (not inset): maplibre-gl.css forces position:relative on the
+   container at equal specificity, which would collapse an inset-based size */
+.map {
+  height: 100%;
 }
 
 .notice {
