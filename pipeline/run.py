@@ -1,7 +1,11 @@
 """Pipeline orchestrator: grid → network → matrix (batched) → pack.
 
-Full run:      uv run python run.py
-M1 spike:      uv run python run.py --cell-size 500 --spike-origins
+Full run (resumable — rerun to continue after an interruption):
+    uv run python run.py
+Benchmark (first 96 origins, then extrapolates; the full run resumes past them):
+    uv run python run.py --max-origins 96
+M1 spike:
+    uv run python run.py --cell-size 500 --spike-origins
 """
 
 import argparse
@@ -16,7 +20,8 @@ from grid import centroids_gdf, make_grid
 from matrix import compute_matrix
 from network import build_network
 
-# Well-known spots for the M1 eyeball test (name: lat, lng).
+# Well-known spots spread across the island (name: lat, lng). Used as the M1
+# spike origins, and to derive the land mask for full runs.
 SPIKE_ORIGINS = {
     "raffles-place": (1.2840, 103.8515),
     "orchard": (1.3040, 103.8320),
@@ -29,13 +34,34 @@ SPIKE_ORIGINS = {
 BATCH_SIZE = 500
 
 
+def land_mask(network, grid, destinations) -> np.ndarray:
+    """True for cells reachable from any spike origin within MAX_TRIP_MINUTES.
+
+    This is the product's definition of a valid cell: on the street/transit
+    network and connected to the rest of Singapore. Sea cells and offshore
+    islands without transit (e.g. Pulau Ubin) drop out; they would otherwise
+    waste ~half the compute and storage on empty results.
+    """
+    origin_ids = [grid.cell_id_at(lat, lng) for lat, lng in SPIKE_ORIGINS.values()]
+    origins = destinations[destinations["id"].isin(origin_ids)]
+    result = compute_matrix(network, origins, destinations)
+    valid = np.zeros(grid.rows * grid.cols, dtype=bool)
+    reached = result.dropna(subset=["travel_time"])
+    valid[np.unique(reached["to_id"].to_numpy(dtype=np.int64))] = True
+    return valid
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cell-size", type=int, default=config.CELL_SIZE_M)
     parser.add_argument(
         "--spike-origins",
         action="store_true",
-        help=f"only the {len(SPIKE_ORIGINS)} well-known origins instead of every cell",
+        help=f"only the {len(SPIKE_ORIGINS)} well-known origins instead of every land cell",
+    )
+    parser.add_argument("--max-origins", type=int, help="stop after N origins (benchmarking)")
+    parser.add_argument(
+        "--no-resume", action="store_true", help="recompute origins that already have a .bin"
     )
     args = parser.parse_args()
 
@@ -43,32 +69,51 @@ def main() -> None:
     destinations = centroids_gdf(grid)
     print(f"grid: {grid.rows}x{grid.cols} = {len(destinations)} cells @ {grid.cell_size_m}m")
 
+    print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
+    network = build_network()
+
     if args.spike_origins:
         origin_ids = [grid.cell_id_at(lat, lng) for lat, lng in SPIKE_ORIGINS.values()]
         for name, cell_id in zip(SPIKE_ORIGINS, origin_ids):
             print(f"  origin {name} -> cell {cell_id}")
+        valid = None  # derived from results below
     else:
-        origin_ids = list(range(grid.rows * grid.cols))
+        print("deriving land mask…", flush=True)
+        valid = land_mask(network, grid, destinations)
+        origin_ids = np.flatnonzero(valid).tolist()
+        print(f"  {len(origin_ids)} land cells of {len(destinations)}")
+        pack.write_meta(grid, valid)  # written up front so partial output is usable
+
     origins = destinations[destinations["id"].isin(origin_ids)]
+    if not args.no_resume:
+        cells_dir = pack.OUTPUT_DIR / "cells"
+        done_ids = {int(p.stem) for p in cells_dir.glob("*.bin")} if cells_dir.exists() else set()
+        if done_ids:
+            origins = origins[~origins["id"].isin(done_ids)]
+            print(f"resume: {len(done_ids)} origins already packed, {len(origins)} to go")
+    if args.max_origins:
+        origins = origins.head(args.max_origins)
 
-    print("building network (first run parses OSM + GTFS, takes a few minutes)…")
-    network = build_network()
-
-    valid = np.zeros(grid.rows * grid.cols, dtype=bool)
+    spike_valid = np.zeros(grid.rows * grid.cols, dtype=bool)
     started = time.time()
     for batch_start in range(0, len(origins), BATCH_SIZE):
         batch = origins.iloc[batch_start : batch_start + BATCH_SIZE]
         result = compute_matrix(network, batch, destinations)
-        reachable = result.dropna(subset=["travel_time"])
-        valid[np.unique(reachable["to_id"].to_numpy(dtype=np.int64))] = True
+        reached = result.dropna(subset=["travel_time"])
+        spike_valid[np.unique(reached["to_id"].to_numpy(dtype=np.int64))] = True
         for origin_id in batch["id"]:
             pack.pack_origin(grid, origin_id, result)
         done = batch_start + len(batch)
         elapsed = time.time() - started
-        print(f"  {done}/{len(origins)} origins packed ({elapsed:.0f}s elapsed)", flush=True)
+        eta = elapsed / done * (len(origins) - done)
+        print(
+            f"  {done}/{len(origins)} origins packed "
+            f"({elapsed / 60:.1f} min elapsed, ~{eta / 60:.0f} min left)",
+            flush=True,
+        )
 
-    pack.write_meta(grid, valid)
-    print(f"done: output/meta.json + {len(origins)} files in output/cells/")
+    pack.write_meta(grid, valid if valid is not None else spike_valid)
+    print(f"done: output/meta.json + cells/*.bin ({len(origins)} new)")
 
 
 if __name__ == "__main__":
