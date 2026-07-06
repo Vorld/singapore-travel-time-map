@@ -76,6 +76,18 @@ uv run python run.py                    # full run; resumable — just rerun if 
 
 The run prints progress + ETA per 500-origin batch. Laptop lid open, plugged in.
 
+To resume faster with multiple workers, stop any existing `run.py` process first, but do
+not delete `output/cells`. The parallel runner skips every completed origin file and
+only shards the remaining work:
+
+```sh
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G --dry-run
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G
+```
+
+Each worker writes to the same `output/cells/{originId}.bin` checkpoint format. Logs go
+to `output/logs/parallel-worker-*.log`, and rerunning the command resumes safely.
+
 ### Upload to R2 (once, after the run)
 
 One-time Cloudflare setup: create an R2 bucket, then under **R2 → Manage API Tokens**

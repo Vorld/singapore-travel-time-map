@@ -9,6 +9,7 @@ failed fetches.
 import base64
 import datetime
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -16,8 +17,15 @@ import pandas as pd
 
 import config
 from grid import Grid
+from progress import expected_cell_bytes
 
 OUTPUT_DIR = Path(__file__).parent / "output"
+
+
+def _write_bytes_atomic(path: Path, data: bytes) -> None:
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
 
 
 def pack_origin(grid: Grid, origin_id: int, matrix: pd.DataFrame) -> None:
@@ -29,7 +37,9 @@ def pack_origin(grid: Grid, origin_id: int, matrix: pd.DataFrame) -> None:
 
     cells_dir = OUTPUT_DIR / "cells"
     cells_dir.mkdir(parents=True, exist_ok=True)
-    (cells_dir / f"{origin_id}.bin").write_bytes(minutes.tobytes())
+    data = minutes.tobytes()
+    assert len(data) == expected_cell_bytes(grid)
+    _write_bytes_atomic(cells_dir / f"{int(origin_id)}.bin", data)
 
 
 def write_meta(grid: Grid, valid_cells: np.ndarray) -> None:

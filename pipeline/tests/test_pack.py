@@ -19,8 +19,11 @@ def test_pack_unpack_identity(tmp_path, monkeypatch):
     matrix = pd.DataFrame({"from_id": 3, "to_id": np.arange(n), "travel_time": times})
 
     pack.pack_origin(grid, 3, matrix)
-    unpacked = np.frombuffer((tmp_path / "cells" / "3.bin").read_bytes(), np.uint8)
+    output_path = tmp_path / "cells" / "3.bin"
+    unpacked = np.frombuffer(output_path.read_bytes(), np.uint8)
 
+    assert output_path.stat().st_size == n
+    assert not list((tmp_path / "cells").glob("*.tmp"))
     assert len(unpacked) == n
     nan_mask = np.isnan(times)
     assert (unpacked[nan_mask] == config.UNREACHABLE).all()
