@@ -50,3 +50,28 @@ uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
 uv run python run.py                                   # full run (hours)
 uv run python viz.py <originCellId>                    # eyeball map -> output/spike-<id>.html
 ```
+
+### The full M2 run (manual, multi-hour)
+
+```sh
+cd pipeline
+export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
+
+rm -rf output/cells        # clear 500m spike files — the full run is a new dataset
+uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
+uv run python run.py                    # full run; resumable — just rerun if interrupted
+```
+
+The run prints progress + ETA per 500-origin batch. Laptop lid open, plugged in.
+
+### Upload to R2 (once, after the run)
+
+One-time Cloudflare setup: create an R2 bucket, then under **R2 → Manage API Tokens**
+create a token with *Object Read & Write* on that bucket. Enable public access for the
+bucket (custom domain proxied through Cloudflare is best; the `r2.dev` dev URL works to
+start) and add a CORS policy allowing `GET` from your app origins.
+
+```sh
+export R2_ACCOUNT_ID=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BUCKET=…
+uv run python upload.py   # cells/*.bin first, meta.json last (atomic-ish cutover)
+```
