@@ -21,7 +21,7 @@ OFFLINE (run occasionally, on your machine)
 ────────────────────────────────────────────────────────────────
 LTA DataMall ──► community GTFS feed ─┐
                                       ├─► r5py builds multimodal network
-Geofabrik OSM .pbf (walking paths) ───┘        │
+BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
                     square grid over Singapore, ~N×N cells
                                                │
@@ -160,7 +160,7 @@ No header, no compression in the file itself — R2/CDN gzip handles that. Decod
 
 | Input | Source | Notes |
 |---|---|---|
-| Walking network | Geofabrik `malaysia-singapore-brunei-latest.osm.pbf` | r5 extracts pedestrian ways; optionally pre-crop to Singapore bbox with `osmium` to shrink build time |
+| Walking network | [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) (`Singapore.osm.pbf`, ~37 MB, refreshed weekly) | Pre-cropped to Singapore — no `osmium` step. Fallback if BBBike disappears: Geofabrik `malaysia-singapore-brunei` + crop |
 | Transit schedules | [singapore-gtfs-2026](https://github.com/thecrapone/singapore-gtfs-2026) release zip | Bus + MRT/LRT generated from LTA DataMall. Later: regenerate ourselves with a DataMall key using their scripts — same output format, zero code change here |
 | Land boundary | OneMap / data.gov.sg Singapore boundary polygon | Used by `grid.py` to clip cells to land |
 
