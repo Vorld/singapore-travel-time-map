@@ -29,10 +29,24 @@ npm run build
 
 ## Pipeline
 
-Requires [uv](https://docs.astral.sh/uv/) (Python) and, from M1 onward, Java 21 for r5.
+Requires [uv](https://docs.astral.sh/uv/) (Python) and Java 21 for r5 (a local JDK in
+`pipeline/.jdk/` works — set `JAVA_HOME` to it before running).
 
 ```sh
 cd pipeline
 uv sync
 uv run ruff check .
+uv run pytest
+```
+
+Inputs (gitignored, ~360 MB total) go in `pipeline/input/`:
+
+- `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
+- `singapore-gtfs.zip` — [singapore-gtfs-2026](https://github.com/thecrapone/singapore-gtfs-2026)
+  (generated from LTA DataMall; regenerable with their scripts + a DataMall key)
+
+```sh
+uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
+uv run python run.py                                   # full run (hours)
+uv run python viz.py <originCellId>                    # eyeball map -> output/spike-<id>.html
 ```
