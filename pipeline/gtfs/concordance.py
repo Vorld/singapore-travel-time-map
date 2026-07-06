@@ -20,9 +20,14 @@ class Station:
     parent_id: str  # e.g. "NS1-EW24"
     name: str  # e.g. "Jurong East"
     codes: tuple[str, ...]  # e.g. ("NS1", "EW24")
-    simplygo_id: str
+    simplygo_id: str  # "" for supplemented stations SimplyGo omits
     lat: float
     lon: float
+
+
+# Open stations missing from SimplyGo's station list (their site bug — the
+# LTA index has them). Coordinates still resolve from the DataMall shapes.
+_SUPPLEMENTS = {("NS15",): "Yio Chu Kang"}
 
 
 def _normalize(name: str) -> str:
@@ -50,12 +55,15 @@ def stations() -> tuple[Station, ...]:
     polygons = _centroids(raw.STATION_POLYGONS)
     exits = _centroids(raw.STATION_EXITS)
 
+    entries = [
+        (tuple(row["codes"].split("/")), row["name"].rsplit("[", 1)[0].strip(), row["simplygo_id"])
+        for row in raw.read_csv_rows(raw.SIMPLYGO_STATIONS)
+        if row["codes"]  # skip scrape artifacts (non-station <option>s)
+    ]
+    entries += [(codes, name, "") for codes, name in _SUPPLEMENTS.items()]
+
     result = []
-    for row in raw.read_csv_rows(raw.SIMPLYGO_STATIONS):
-        if not row["codes"]:
-            continue  # scrape artifact (a non-station <option> on the page)
-        name = row["name"].rsplit("[", 1)[0].strip()
-        codes = tuple(row["codes"].split("/"))
+    for codes, name, simplygo_id in entries:
         key = _normalize(name)
         coords = polygons.get(key) or exits.get(key)
         if coords is None:
@@ -65,7 +73,7 @@ def stations() -> tuple[Station, ...]:
                 parent_id="-".join(codes),
                 name=name,
                 codes=codes,
-                simplygo_id=row["simplygo_id"],
+                simplygo_id=simplygo_id,
                 lat=round(coords[0], 6),
                 lon=round(coords[1], 6),
             )

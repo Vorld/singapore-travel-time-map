@@ -3,8 +3,9 @@ from gtfs import concordance
 
 def test_all_stations_resolve():
     stations = concordance.stations()
-    assert len(stations) == 183  # matches the LTA station index
+    assert len(stations) == 184  # 183 from SimplyGo + supplemented NS15
     assert all(s.lat and s.lon for s in stations)
+    assert concordance.by_code()["NS15"].name == "Yio Chu Kang"
 
 
 def test_codes_unique_and_complete():
