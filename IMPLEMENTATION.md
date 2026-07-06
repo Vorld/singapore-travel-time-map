@@ -191,7 +191,7 @@ the builder never touches the network. Sources, derivation methods, and decision
 
 | Knob | v1 value | Why |
 |---|---|---|
-| `CELL_SIZE_M` | 160 | ~32k land cells; snapping error ≈ a 1-minute walk |
+| `CELL_SIZE_M` | 120 | ~54k land cells; snapping error ≈ a 45-second walk. Raised from 160 after the M1 render looked too coarse (2026-07-06) |
 | `DEPARTURE_DATE` | a plain mid-week Tuesday | Avoid holidays/school breaks |
 | `DEPARTURE_WINDOW` | 07:30–08:30, sampled every minute | Matches the commute mental model of PRD target users |
 | `PERCENTILE` | 50 (median) | "Typically reachable" |
@@ -288,7 +288,7 @@ Each milestone = one GitHub issue, done in order. M1 gates everything: it valida
 
 - **M0 — Bootstrap.** `git init`, GitHub repo, monorepo scaffold (`pipeline/` via uv, `web/` via `create-vite`), `.gitignore`, CI workflow, commit-msg hook + CI check for Conventional Commits (§7), Vercel project connected. Deploys a placeholder page.
 - **M1 — Pipeline spike (the go/no-go).** Coarse grid (~500 m), a handful of origins including your own home, end-to-end through `pack.py`. Render the 45-min result on any throwaway map and eyeball it against lived experience — especially around major interchanges (Jurong East, Dhoby Ghaut), where GTFS stop placement can make transfers look too fast. Fix data issues (e.g. `transfers.txt` minimums) *here*, cheaply.
-- **M2 — Full data run.** Target resolution (`CELL_SIZE_M = 160`), full matrix in resumable batches, pack, R2 bucket setup, upload. Output: live `meta.json` + `cells/*.bin` on R2.
+- **M2 — Full data run.** Target resolution (`CELL_SIZE_M`, 120 m), full matrix in resumable batches, pack, R2 bucket setup, upload. Output: live `meta.json` + `cells/*.bin` on R2.
 - **M3 — Core map experience.** MapView with OneMap tiles, tap-to-select home, snap + fetch + decode, time slider, boundary rendering. This is the PRD's core loop working end-to-end against real R2 data.
 - **M4 — Location inputs + states.** OneMap search box (address/postal code), browser geolocation, empty state, error state, all PRD §10 copy.
 - **M5 — Share + mobile polish.** URL state hydration, share button (copy link / native share sheet), mobile layout pass, walkthrough of PRD §16 success criteria.

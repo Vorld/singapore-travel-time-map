@@ -15,7 +15,7 @@ GRID_MIN_LNG = 103.60
 GRID_MAX_LAT = 1.475
 GRID_MAX_LNG = 104.05
 
-CELL_SIZE_M = 160
+CELL_SIZE_M = 120
 
 # --- Departure sampling ---
 DEPARTURE_DATE = date(2026, 7, 21)  # a plain mid-week Tuesday, no holidays
