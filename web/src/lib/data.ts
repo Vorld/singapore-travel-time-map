@@ -24,8 +24,14 @@ export async function fetchMeta(): Promise<Meta> {
 }
 
 /** One origin's travel times: byte i = minutes to cell i, 255 = unreachable. */
-export async function fetchOrigin(cellId: number): Promise<Uint8Array> {
+export async function fetchOrigin(cellId: number, expectedCells: number): Promise<Uint8Array> {
   const res = await fetch(`${DATA_BASE}/cells/${cellId}.bin`)
   if (!res.ok) throw new Error(`cells/${cellId}.bin: HTTP ${res.status}`)
-  return new Uint8Array(await res.arrayBuffer())
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  // Guards against SPA-fallback/error pages served with a 200 (e.g. a
+  // missing file on a misconfigured host) being decoded as travel times.
+  if (bytes.length !== expectedCells) {
+    throw new Error(`cells/${cellId}.bin: expected ${expectedCells} bytes, got ${bytes.length}`)
+  }
+  return bytes
 }

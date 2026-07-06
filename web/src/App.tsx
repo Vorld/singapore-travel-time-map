@@ -39,7 +39,7 @@ function App() {
     setHome({ ...snapped, cellId })
     setTravelTimes(null)
     try {
-      setTravelTimes(await fetchOrigin(cellId))
+      setTravelTimes(await fetchOrigin(cellId, meta.grid.rows * meta.grid.cols))
     } catch {
       setHome(null)
       setMessage(CANNOT_CALCULATE)
