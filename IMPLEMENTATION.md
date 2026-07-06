@@ -19,7 +19,7 @@ The system has two halves that never run at the same time and share only a data 
 ```
 OFFLINE (run occasionally, on your machine)
 ────────────────────────────────────────────────────────────────
-LTA DataMall ──► community GTFS feed ─┐
+primary data ──► our GTFS builder ────┐   (sources & method: GTFS-SOURCES.md)
                                       ├─► r5py builds multimodal network
 BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
@@ -161,7 +161,7 @@ No header, no compression in the file itself — R2/CDN gzip handles that. Decod
 | Input | Source | Notes |
 |---|---|---|
 | Walking network | [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) (`Singapore.osm.pbf`, ~37 MB, refreshed weekly) | Pre-cropped to Singapore — no `osmium` step. Fallback if BBBike disappears: Geofabrik `malaysia-singapore-brunei` + crop |
-| Transit schedules | [singapore-gtfs-2026](https://github.com/thecrapone/singapore-gtfs-2026) release zip | Bus + MRT/LRT generated from LTA DataMall. Later: regenerate ourselves with a DataMall key using their scripts — same output format, zero code change here |
+| Transit schedules | Our own GTFS, built from primary data in `data/raw/` — see `GTFS-SOURCES.md` | The community feed we started with proved structurally broken (interchanges unserved, no LRT trips, no transfers.txt); we build from LTA/operator sources directly. Same `pipeline/input/singapore-gtfs.zip` contract, zero code change here |
 | Land boundary | OneMap / data.gov.sg Singapore boundary polygon | Used by `grid.py` to clip cells to land |
 
 ### Parameters (all in `config.py`, nowhere else)
