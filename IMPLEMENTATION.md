@@ -75,11 +75,13 @@ singapore-travel-time-map/
 │   ├── network.py             ← thin r5py wrapper: inputs in, TransportNetwork out
 │   ├── matrix.py              ← run the travel-time matrix for a set of origins
 │   ├── pack.py                ← matrix rows → per-origin .bin files + meta.json
-│   ├── upload.py              ← sync output/ to R2 (rclone or boto3)
+│   ├── compress_cells.py      ← gzip output/cells/ into a staged upload set
+│   ├── upload.py              ← publish staged gzip cells + meta.json to R2
+│   ├── upload_common.py       ← .env, manifest, and size-limit helpers
 │   ├── run.py                 ← orchestrator: grid → network → matrix → pack
 │   ├── gtfs/                  ← GTFS builder: data/raw → input/singapore-gtfs.zip (§4)
 │   ├── input/                 ← downloaded .pbf + built GTFS zip (gitignored)
-│   └── output/                ← .bin files + meta.json (gitignored)
+│   └── output/                ← raw .bin cells, staged gzip cells, meta.json (gitignored)
 │
 └── web/                       ← Vite + React + TypeScript. Deployed to Vercel.
     ├── package.json
@@ -155,7 +157,10 @@ A raw byte array, length = `rows × cols`. Byte at index `i` = median travel tim
 - `0–254` = minutes (values above 180 are clamped during packing; nothing in the UI needs them)
 - `255` = unreachable / not a land cell
 
-No header, no compression in the file itself — R2/CDN gzip handles that. Decode in the browser is `new Uint8Array(await res.arrayBuffer())`. That's the entire format.
+No header. The logical file format is still raw bytes, but objects are uploaded pre-gzipped
+with `Content-Encoding: gzip` under the same `.bin` keys. Browsers decompress
+transparently, so decode in the browser is still `new Uint8Array(await res.arrayBuffer())`.
+That's the entire format.
 
 ---
 
@@ -205,7 +210,8 @@ the builder never touches the network. Sources, derivation methods, and decision
 2. `network.py` — `TransportNetwork(pbf, [gtfs_zip])`. One function; exists so `matrix.py` never touches file paths.
 3. `matrix.py` — `TravelTimeMatrix(network, origins, destinations, …)` with TRANSIT+WALK, the departure window, and the percentile. r5py parallelizes across cores. Supports running a *subset* of origins (used for the spike, and for resuming an interrupted full run in batches).
 4. `pack.py` — pivot the long-format result into one `bytes(rows×cols)` per origin; write `.bin` files + `meta.json`.
-5. `upload.py` — sync `output/` → R2 with `cache-control: public, max-age=31536000, immutable` on `cells/*` and a short max-age on `meta.json`.
+5. `compress_cells.py` — pre-gzip `output/cells/*.bin` into `output/cells-gz-l{UPLOAD_GZIP_LEVEL}/`, write `manifest.json`, print raw/compressed totals, and enforce `UPLOAD_MAX_GB`.
+6. `upload.py` — validate the staged manifest, estimate post-upload R2 bucket size, upload cells with `cache-control: public, max-age=31536000, immutable`, then upload `meta.json` last with a short max-age.
 
 ### Expected cost
 
@@ -248,7 +254,7 @@ Maps 1:1 to PRD §11 screens. All user-facing copy follows PRD §10 — "reachab
 |---|---|---|
 | Web app | Vercel Hobby — auto-deploy `main` to production, preview deploy per PR | Free |
 | Grid data (~0.5–1 GB) | Cloudflare R2, public bucket, CORS `GET` from app origins | Free tier: 10 GB storage, **zero egress fees** |
-| Data uploads | `pipeline/upload.py` from your machine | Free |
+| Data uploads | `pipeline/compress_cells.py`, then `pipeline/upload.py` from your machine | Free |
 
 The web app reads the data base URL from `VITE_DATA_BASE_URL` (Vercel env var), so previews and production can point at the same `/v1/` data, and a future `/v2/` cutover is a one-variable change.
 
@@ -289,7 +295,7 @@ Each milestone = one GitHub issue, done in order. M1 gates everything: it valida
 
 - **M0 — Bootstrap.** `git init`, GitHub repo, monorepo scaffold (`pipeline/` via uv, `web/` via `create-vite`), `.gitignore`, CI workflow, commit-msg hook + CI check for Conventional Commits (§7), Vercel project connected. Deploys a placeholder page.
 - **M1 — Pipeline spike (the go/no-go).** Coarse grid (~500 m), a handful of origins including your own home, end-to-end through `pack.py`. Render the 45-min result on any throwaway map and eyeball it against lived experience — especially around major interchanges (Jurong East, Dhoby Ghaut), where GTFS stop placement can make transfers look too fast. Fix data issues (e.g. `transfers.txt` minimums) *here*, cheaply.
-- **M2 — Full data run.** Target resolution (`CELL_SIZE_M = 160`), full matrix in resumable batches, pack, R2 bucket setup, upload. Output: live `meta.json` + `cells/*.bin` on R2.
+- **M2 — Full data run.** Target resolution (`CELL_SIZE_M = 160`), full matrix in resumable batches, pack, precompress, R2 bucket setup, upload. Output: live `meta.json` + `cells/*.bin` on R2.
 - **M3 — Core map experience.** MapView with OneMap tiles, tap-to-select home, snap + fetch + decode, time slider, boundary rendering. This is the PRD's core loop working end-to-end against real R2 data.
 - **M4 — Location inputs + states.** OneMap search box (address/postal code), browser geolocation, empty state, error state, all PRD §10 copy.
 - **M5 — Share + mobile polish.** URL state hydration, share button (copy link / native share sheet), mobile layout pass, walkthrough of PRD §16 success criteria.
