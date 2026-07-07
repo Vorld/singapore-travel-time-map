@@ -6,6 +6,16 @@
   font-display: swap;
 }
 
+/* Stroudley — LTA's current signage house font, used for body/UI text.
+   Only Regular is loaded: all bold/emphasis UI runs through LTA Identity. */
+@font-face {
+  font-family: 'Stroudley';
+  src: url('/fonts/Stroudley-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Official MRT line colours */
   --mrt-nsl: #d42e12;
@@ -27,7 +37,7 @@
   color-scheme: dark;
 
   --font-signage: 'LTA Identity', 'Helvetica Neue', Arial, sans-serif;
-  --font-text: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-text: 'Stroudley', system-ui, 'Segoe UI', Roboto, sans-serif;
 
   --radius: 0.5rem;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 4px 14px rgb(0 0 0 / 0.08);
