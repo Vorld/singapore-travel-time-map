@@ -69,7 +69,6 @@ uv run python viz.py <originCellId>                    # eyeball map -> output/s
 cd pipeline
 export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
 
-rm -rf output/cells        # clear 500m spike files — the full run is a new dataset
 uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
 uv run python run.py                    # full run; resumable — just rerun if interrupted
 ```

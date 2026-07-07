@@ -19,6 +19,7 @@ import numpy as np
 import config
 import pack
 import progress
+from grid import make_grid
 
 PIPELINE_DIR = Path(__file__).parent
 DEFAULT_WORKERS = min(8, os.cpu_count() or 1)
@@ -59,6 +60,23 @@ def load_valid_origin_ids(meta_path: Path) -> tuple[MetaGrid, list[int]]:
     bits = np.unpackbits(np.frombuffer(base64.b64decode(meta["cells"]), dtype=np.uint8))
     valid = bits[: grid.expected_cell_bytes].astype(bool)
     return grid, np.flatnonzero(valid).astype(int).tolist()
+
+
+def expected_grid(cell_size_m: int) -> MetaGrid:
+    grid = make_grid(cell_size_m)
+    return MetaGrid(rows=grid.rows, cols=grid.cols, cell_size_m=grid.cell_size_m)
+
+
+def validate_meta_grid(meta_grid: MetaGrid, requested_grid: MetaGrid, meta_path: Path) -> None:
+    if meta_grid == requested_grid:
+        return
+    sys.exit(
+        f"{meta_path} is for {meta_grid.cell_size_m}m "
+        f"({meta_grid.rows}x{meta_grid.cols}), but this run expects "
+        f"{requested_grid.cell_size_m}m ({requested_grid.rows}x{requested_grid.cols}). "
+        "Use a matching --cell-size or move the existing output/ directory before "
+        "starting a new dataset."
+    )
 
 
 def shard_origin_ids(origin_ids: list[int], workers: int) -> list[list[int]]:
@@ -202,7 +220,9 @@ def main() -> None:
     args = parser.parse_args()
 
     meta_path = ensure_meta(args)
+    requested_grid = expected_grid(args.cell_size)
     grid, land_origin_ids = load_valid_origin_ids(meta_path)
+    validate_meta_grid(grid, requested_grid, meta_path)
     remaining, completed_count = remaining_origin_ids(land_origin_ids, grid, args.no_resume)
     shards = shard_origin_ids(remaining, args.workers)
 

@@ -1,7 +1,9 @@
 import base64
 import json
+from pathlib import Path
 
 import numpy as np
+import pytest
 
 import run_parallel
 
@@ -51,3 +53,14 @@ def test_remaining_origin_ids_skips_only_complete_files(tmp_path, monkeypatch):
 
     assert completed_count == 1
     assert remaining == [2, 3]
+
+
+def test_validate_meta_grid_exits_on_mismatch():
+    meta_grid = run_parallel.MetaGrid(rows=187, cols=313, cell_size_m=160)
+    requested_grid = run_parallel.MetaGrid(rows=249, cols=417, cell_size_m=120)
+
+    with pytest.raises(SystemExit) as exc:
+        run_parallel.validate_meta_grid(meta_grid, requested_grid, Path("output/meta.json"))
+
+    assert "output/meta.json is for 160m" in str(exc.value)
+    assert "expects 120m" in str(exc.value)
