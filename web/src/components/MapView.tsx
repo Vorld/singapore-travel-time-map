@@ -3,6 +3,16 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
 
+const ONEMAP_TILE_BOUNDS: [[number, number], [number, number]] = [
+  [103.596, 1.1443],
+  [104.4309, 1.4835],
+]
+
+const MAP_BOUNDS: [[number, number], [number, number]] = [
+  [103.596, 1.1443],
+  [104.08, 1.4835],
+]
+
 const ONEMAP_STYLE = {
   version: 8 as const,
   sources: {
@@ -14,11 +24,20 @@ const ONEMAP_STYLE = {
       tileSize: 128,
       minzoom: 11,
       maxzoom: 20,
+      bounds: [
+        ONEMAP_TILE_BOUNDS[0][0],
+        ONEMAP_TILE_BOUNDS[0][1],
+        ONEMAP_TILE_BOUNDS[1][0],
+        ONEMAP_TILE_BOUNDS[1][1],
+      ],
       attribution:
         '<a href="https://www.onemap.gov.sg/" target="_blank">OneMap</a> © contributors | <a href="https://www.sla.gov.sg/" target="_blank">Singapore Land Authority</a>',
     },
   },
-  layers: [{ id: 'onemap', type: 'raster' as const, source: 'onemap' }],
+  layers: [
+    { id: 'background', type: 'background' as const, paint: { 'background-color': '#eef0ed' } },
+    { id: 'onemap', type: 'raster' as const, source: 'onemap' },
+  ],
 }
 
 const EMPTY: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
@@ -47,10 +66,7 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
       center: [103.8198, 1.3521],
       zoom: 11,
       maxZoom: 18.5,
-      maxBounds: [
-        [103.4, 1.1],
-        [104.2, 1.6],
-      ],
+      maxBounds: MAP_BOUNDS,
       attributionControl: { compact: false },
     })
     map.on('load', () => {
