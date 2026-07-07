@@ -8,9 +8,12 @@ const ONEMAP_STYLE = {
   sources: {
     onemap: {
       type: 'raster' as const,
-      tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 18,
+      // OneMap's HD raster style serves 256px images as 128 CSS-pixel tiles,
+      // which keeps street labels sharp on high-DPI displays.
+      tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey_HD/{z}/{x}/{y}.png'],
+      tileSize: 128,
+      minzoom: 11,
+      maxzoom: 20,
       attribution:
         '<a href="https://www.onemap.gov.sg/" target="_blank">OneMap</a> © contributors | <a href="https://www.sla.gov.sg/" target="_blank">Singapore Land Authority</a>',
     },
@@ -43,6 +46,7 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
       style: ONEMAP_STYLE,
       center: [103.8198, 1.3521],
       zoom: 11,
+      maxZoom: 18.5,
       maxBounds: [
         [103.4, 1.1],
         [104.2, 1.6],
