@@ -11,11 +11,13 @@ M1 spike:
 import argparse
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
 import config
 import pack
+import progress
 from grid import centroids_gdf, make_grid
 from matrix import compute_matrix
 from network import build_network
@@ -51,6 +53,21 @@ def land_mask(network, grid, destinations) -> np.ndarray:
     return valid
 
 
+def remaining_origins(origins, grid, no_resume: bool):
+    if no_resume:
+        return origins
+
+    done_ids = progress.completed_origin_ids(
+        pack.OUTPUT_DIR,
+        origins["id"],
+        progress.expected_cell_bytes(grid),
+    )
+    if done_ids:
+        origins = origins[~origins["id"].isin(done_ids)]
+        print(f"resume: {len(done_ids)} complete origins already packed, {len(origins)} to go")
+    return origins
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cell-size", type=int, default=config.CELL_SIZE_M)
@@ -63,41 +80,74 @@ def main() -> None:
     parser.add_argument(
         "--no-resume", action="store_true", help="recompute origins that already have a .bin"
     )
+    parser.add_argument("--origin-ids-file", type=Path, help="process only these origin IDs")
+    parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
+    parser.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="derive/write meta.json, then exit without packing origins",
+    )
+    parser.add_argument(
+        "--max-memory",
+        help="JVM heap limit parsed by r5py, e.g. 3G or 80%%",
+    )
     args = parser.parse_args()
+    if args.batch_size < 1:
+        parser.error("--batch-size must be at least 1")
+    if args.prepare_only and args.origin_ids_file:
+        parser.error("--prepare-only cannot be combined with --origin-ids-file")
+    if args.prepare_only and args.spike_origins:
+        parser.error("--prepare-only cannot be combined with --spike-origins")
 
     grid = make_grid(args.cell_size)
     destinations = centroids_gdf(grid)
     print(f"grid: {grid.rows}x{grid.cols} = {len(destinations)} cells @ {grid.cell_size_m}m")
 
-    print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
-    network = build_network()
-
-    if args.spike_origins:
-        origin_ids = [grid.cell_id_at(lat, lng) for lat, lng in SPIKE_ORIGINS.values()]
-        for name, cell_id in zip(SPIKE_ORIGINS, origin_ids):
-            print(f"  origin {name} -> cell {cell_id}")
-        valid = None  # derived from results below
+    worker_mode = args.origin_ids_file is not None
+    if worker_mode:
+        origin_ids = progress.read_origin_ids(args.origin_ids_file)
+        requested_ids = set(origin_ids)
+        origins = destinations[destinations["id"].isin(requested_ids)]
+        missing_ids = requested_ids - set(origins["id"])
+        if missing_ids:
+            sample = ", ".join(str(i) for i in sorted(missing_ids)[:5])
+            sys.exit(f"origin IDs outside grid: {sample}")
+        print(f"origin shard: {len(requested_ids)} requested IDs")
+        valid = None
     else:
-        print("deriving land mask…", flush=True)
-        valid = land_mask(network, grid, destinations)
-        origin_ids = np.flatnonzero(valid).tolist()
-        print(f"  {len(origin_ids)} land cells of {len(destinations)}")
-        pack.write_meta(grid, valid)  # written up front so partial output is usable
+        print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
+        network = build_network()
+        if args.spike_origins:
+            origin_ids = [grid.cell_id_at(lat, lng) for lat, lng in SPIKE_ORIGINS.values()]
+            for name, cell_id in zip(SPIKE_ORIGINS, origin_ids):
+                print(f"  origin {name} -> cell {cell_id}")
+            valid = None  # derived from results below
+        else:
+            print("deriving land mask…", flush=True)
+            valid = land_mask(network, grid, destinations)
+            origin_ids = np.flatnonzero(valid).tolist()
+            print(f"  {len(origin_ids)} land cells of {len(destinations)}")
+            pack.write_meta(grid, valid)  # written up front so partial output is usable
+            if args.prepare_only:
+                print("prepared: output/meta.json")
+                return
+        origins = destinations[destinations["id"].isin(origin_ids)]
 
-    origins = destinations[destinations["id"].isin(origin_ids)]
-    if not args.no_resume:
-        cells_dir = pack.OUTPUT_DIR / "cells"
-        done_ids = {int(p.stem) for p in cells_dir.glob("*.bin")} if cells_dir.exists() else set()
-        if done_ids:
-            origins = origins[~origins["id"].isin(done_ids)]
-            print(f"resume: {len(done_ids)} origins already packed, {len(origins)} to go")
+    origins = remaining_origins(origins, grid, args.no_resume)
     if args.max_origins:
         origins = origins.head(args.max_origins)
+    if origins.empty:
+        print("done: no missing origins")
+        return
+
+    if worker_mode:
+        print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
+        network = build_network()
 
     spike_valid = np.zeros(grid.rows * grid.cols, dtype=bool)
     started = time.time()
-    for batch_start in range(0, len(origins), BATCH_SIZE):
-        batch = origins.iloc[batch_start : batch_start + BATCH_SIZE]
+    for batch_start in range(0, len(origins), args.batch_size):
+        batch = origins.iloc[batch_start : batch_start + args.batch_size]
         result = compute_matrix(network, batch, destinations)
         reached = result.dropna(subset=["travel_time"])
         spike_valid[np.unique(reached["to_id"].to_numpy(dtype=np.int64))] = True
@@ -112,8 +162,11 @@ def main() -> None:
             flush=True,
         )
 
-    pack.write_meta(grid, valid if valid is not None else spike_valid)
-    print(f"done: output/meta.json + cells/*.bin ({len(origins)} new)")
+    if worker_mode:
+        print(f"done: cells/*.bin ({len(origins)} new)")
+    else:
+        pack.write_meta(grid, valid if valid is not None else spike_valid)
+        print(f"done: output/meta.json + cells/*.bin ({len(origins)} new)")
 
 
 if __name__ == "__main__":

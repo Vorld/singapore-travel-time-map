@@ -69,12 +69,23 @@ uv run python viz.py <originCellId>                    # eyeball map -> output/s
 cd pipeline
 export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
 
-rm -rf output/cells        # clear 500m spike files — the full run is a new dataset
 uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
 uv run python run.py                    # full run; resumable — just rerun if interrupted
 ```
 
 The run prints progress + ETA per 500-origin batch. Laptop lid open, plugged in.
+
+To resume faster with multiple workers, stop any existing `run.py` process first, but do
+not delete `output/cells`. The parallel runner skips every completed origin file and
+only shards the remaining work:
+
+```sh
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G --dry-run
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G
+```
+
+Each worker writes to the same `output/cells/{originId}.bin` checkpoint format. Logs go
+to `output/logs/parallel-worker-*.log`, and rerunning the command resumes safely.
 
 ### Upload to R2 (once, after the run)
 
