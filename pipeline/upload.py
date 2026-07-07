@@ -2,10 +2,14 @@
 
 Requires env vars: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
 Uploads under v{DATA_VERSION}/: cells/*.bin immutable, meta.json short-lived.
+Bins are stored gzipped with Content-Encoding: gzip (~150 KB → ~40 KB; the sea
+cells are long 255-runs) — browsers decompress transparently, so the client
+still sees rows*cols raw bytes.
 
     uv run python upload.py
 """
 
+import gzip
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -36,11 +40,13 @@ def main() -> None:
         sys.exit("nothing to upload — run run.py first")
 
     def put_bin(path: Path) -> None:
-        s3.upload_file(
-            str(path),
-            bucket,
-            f"{prefix}/cells/{path.name}",
-            ExtraArgs={"ContentType": "application/octet-stream", "CacheControl": IMMUTABLE},
+        s3.put_object(
+            Bucket=bucket,
+            Key=f"{prefix}/cells/{path.name}",
+            Body=gzip.compress(path.read_bytes()),
+            ContentType="application/octet-stream",
+            ContentEncoding="gzip",
+            CacheControl=IMMUTABLE,
         )
 
     print(f"uploading {len(bins)} cell files to {bucket}/{prefix}/ …")
