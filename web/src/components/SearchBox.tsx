@@ -53,18 +53,34 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
       <div className="searchbox-row">
         <input
           type="search"
-          placeholder="Where do you stay? Address or postal code"
+          className="plate"
+          autoComplete="off"
+          placeholder="Where do you stay?"
           aria-label="Where do you stay? Search by address or postal code"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
         />
-        <button type="button" className="locate" onClick={onLocate} aria-label="Use my location">
-          ◎
+        <button
+          type="button"
+          className="locate plate"
+          onClick={onLocate}
+          aria-label="Use my location"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="5.25" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="10" cy="10" r="1.75" fill="currentColor" />
+            <path
+              d="M10 1v3M10 16v3M1 10h3M16 10h3"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
         </button>
       </div>
       {open && results.length > 0 && (
-        <ul className="search-results">
+        <ul className="search-results plate">
           {results.map((place) => (
             <li key={`${place.lat},${place.lng}`}>
               <button type="button" onClick={() => pick(place)}>

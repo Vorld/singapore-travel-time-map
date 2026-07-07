@@ -15,16 +15,16 @@ GRID_MIN_LNG = 103.60
 GRID_MAX_LAT = 1.475
 GRID_MAX_LNG = 104.05
 
-CELL_SIZE_M = 160
+CELL_SIZE_M = 100
 
 # --- Departure sampling ---
 DEPARTURE_DATE = date(2026, 7, 21)  # a plain mid-week Tuesday, no holidays
 DEPARTURE_START = time(7, 30)
-DEPARTURE_WINDOW_MINUTES = 60  # sampled every minute
+DEPARTURE_WINDOW_MINUTES = 30  # sampled every minute
 PERCENTILE = 50
 
 # --- Trip limits ---
-MAX_TRIP_MINUTES = 180
+MAX_TRIP_MINUTES = 150
 # r5 applies the walk cap to ALL walking, including walk-only trips — a low
 # value truncates the pure-walk area around home. Kept equal to the trip cap
 # so it never binds; lower deliberately (and re-run) if we ever want to model
