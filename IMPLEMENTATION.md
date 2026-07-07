@@ -181,7 +181,7 @@ the builder never touches the network. Sources, derivation methods, and decision
   all-pair times); `headways.py` — averaged per-line headways from the LTA map fragments.
 - `rail.py` / `bus.py` — assemble stops (parent + per-line children), routes, frequency-based
   trips, stop_times, transfers (rail); bus stop_times from first-bus differencing with a
-  distance-curve fallback.
+  distance-curve fallback and a configurable runtime multiplier.
 - `checks.py` — structural gates that must pass before the zip is written: every stop served,
   every route has trips, every interchange crossable (the exact failures of the community
   feed we replaced), plus MobilityData validator in CI.
@@ -197,6 +197,7 @@ the builder never touches the network. Sources, derivation methods, and decision
 | `PERCENTILE` | 50 (median) | "Typically reachable" |
 | `MAX_TRIP_MINUTES` | 180 | Cap; beyond this stored as unreachable-adjacent clamp |
 | `WALK_SPEED_KMH` / `MAX_WALK_MIN` | 4.8 / 15 | Conventional defaults |
+| `BUS_RUNTIME_MULTIPLIER` | 1.05 | Conservative daytime traffic adjustment over first-bus runtimes; affects bus in-vehicle hop times only |
 
 ### Flow (`run.py`)
 

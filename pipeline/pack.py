@@ -66,6 +66,7 @@ def write_meta(grid: Grid, valid_cells: np.ndarray) -> None:
             "percentile": config.PERCENTILE,
             "maxWalkMinutes": config.MAX_WALK_MINUTES,
             "walkSpeedKmh": config.WALK_SPEED_KMH,
+            "busRuntimeMultiplier": config.BUS_RUNTIME_MULTIPLIER,
         },
     }
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

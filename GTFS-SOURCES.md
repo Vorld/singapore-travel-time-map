@@ -34,7 +34,7 @@ Files r5 (our router) consumes, and where each comes from:
 | `routes.txt` (bus) | yes | DataMall `BusServices` API | ready |
 | `trips.txt` + `frequencies.txt` | yes | Synthesized from headways (LTA map fragments); fixed 05:30–23:30 span. **Decision (Venu):** average headways are good enough; peak/off-peak averaged out | ready |
 | `stop_times.txt` (rail) | yes | Inter-station run times from SimplyGo profiles/adjacent pairs/local windows plus SBS Transit LRT charts, sanity-checked (see §3–4) | ready, needs build |
-| `stop_times.txt` (bus) | yes | **Modeled**: cumulative distances from DataMall `BusRoutes` + a speed model of ours | gap — see below |
+| `stop_times.txt` (bus) | yes | DataMall first-bus timelines where clean, distance-curve fallback, plus configurable daytime runtime multiplier | ready, see below |
 | `calendar.txt` | yes | Weekday / Sat / Sun-PH day types straight from the LTA map tables | trivial |
 | `transfers.txt` | for correct interchanges | Vendored transfer-time sheet (below) + our fill-ins | ready, needs vetting |
 | `feed_info.txt` | recommended | Static, ours | trivial |
@@ -153,15 +153,15 @@ against the current network. Marina Bay and Bayfront have full directed-pair cov
    per-stop **first-bus times**, and the first departure is a single vehicle passing every
    stop — so differencing along the route gives *measured* scheduled run times (the
    first-train trick, valid here because one bus starts at one terminal).
-   - **Primary:** use the `WD_FirstBus` cumulative timeline directly as the trip's relative
-     `stop_times` (464/783 route-directions have fully monotonic chains; segments of the
-     rest are recoverable by breaking at decreases, which mark short-working trips).
+   - **Primary:** use the `WD_FirstBus` cumulative timeline as the trip's relative
+     `stop_times` wherever adjacent stop times are monotonic. As of the current dump,
+     95.9% of bus hops come from clean first-bus differencing.
    - **Fallback** for broken segments/missing times: a distance-dependent speed curve fitted
      from the ~24k measured hops (median 15 km/h for ≤1 km hops, 31 km/h for >3 km hops —
      express/highway stretches are captured automatically, no service classification needed).
-   - No flat-speed assumption anywhere. Caveat: first buses run ~05:00, so these times are
-     free-flow schedules (with LTA's built-in padding); if daytime isochrones look too
-     generous along bus corridors, a peak slowdown factor is the knob — but start without.
+   - `config.BUS_RUNTIME_MULTIPLIER` then inflates bus in-vehicle hop times only. Initial
+     value: `1.05`, a conservative daytime traffic adjustment over first-bus schedules. It
+     does not affect rail, walking, transfers, or waiting/headway costs.
    Waiting cost comes separately from averaged `BusServices` headways.
 2. **Whole-minute granularity** on SimplyGo times — mitigated by cumulative-profile scraping.
 3. **Station ID concordance** — we must build one mapping table joining LTA station codes

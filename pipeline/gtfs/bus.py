@@ -6,7 +6,9 @@ schedule (GTFS-SOURCES.md). Chains break at short-working trips (a later
 supplementary bus makes a mid-route stop's "first bus" earlier) and at
 missing times; those hops fall back to a distance-time curve fitted from all
 cleanly measured hops, so express highway stretches inherit express pace.
-Headways average the four BusServices frequency bands.
+Hop runtimes are then multiplied by config.BUS_RUNTIME_MULTIPLIER as a
+daytime-traffic calibration. Headways average the four BusServices frequency
+bands.
 """
 
 from bisect import bisect_left
@@ -14,6 +16,7 @@ from collections import defaultdict
 from functools import cache
 from statistics import median
 
+import config
 from gtfs import raw
 from gtfs.rail import SERVICE_ID, SPAN_END_S, SPAN_START_S, _hhmmss
 
@@ -73,15 +76,22 @@ def _fallback_minutes(km: float) -> float:
     return curve[-1][1]
 
 
+def _runtime_adjusted_seconds(seconds: int) -> int:
+    if config.BUS_RUNTIME_MULTIPLIER <= 0:
+        raise ValueError("BUS_RUNTIME_MULTIPLIER must be positive")
+    return max(MIN_HOP_S, round(seconds * config.BUS_RUNTIME_MULTIPLIER))
+
+
 def _hop_seconds(stops: list[dict]) -> list[int]:
     seconds = []
     for a, b in zip(stops, stops[1:]):
         ta, tb = _first_bus_minutes(a["WD_FirstBus"]), _first_bus_minutes(b["WD_FirstBus"])
         km = max(0.0, float(b["Distance"]) - float(a["Distance"]))
         if ta is not None and tb is not None and tb >= ta and (tb > ta or km < 0.8):
-            seconds.append(max(MIN_HOP_S, (tb - ta) * 60))
+            base_seconds = max(MIN_HOP_S, (tb - ta) * 60)
         else:
-            seconds.append(max(MIN_HOP_S, round(_fallback_minutes(km) * 60)))
+            base_seconds = max(MIN_HOP_S, round(_fallback_minutes(km) * 60))
+        seconds.append(_runtime_adjusted_seconds(base_seconds))
     return seconds
 
 

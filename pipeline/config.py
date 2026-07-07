@@ -32,6 +32,12 @@ MAX_TRIP_MINUTES = 180
 MAX_WALK_MINUTES = MAX_TRIP_MINUTES
 WALK_SPEED_KMH = 4.8
 
+# --- GTFS bus runtime calibration ---
+# DataMall first-bus timelines are early-morning schedules. Inflate bus
+# in-vehicle hop times slightly so the GTFS better represents typical daytime
+# traffic while leaving waits, transfers, rail, and walking unchanged.
+BUS_RUNTIME_MULTIPLIER = 1.05
+
 # --- Data contract (IMPLEMENTATION.md §3) ---
 DATA_VERSION = 1
 UNREACHABLE = 255
