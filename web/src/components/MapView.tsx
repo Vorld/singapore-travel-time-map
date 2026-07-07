@@ -1,19 +1,26 @@
-import maplibregl, { Map as MlMap, Marker } from 'maplibre-gl'
+import maplibregl, {
+  type LngLatBoundsLike,
+  type Map as MlMap,
+  type Marker,
+  type StyleSpecification,
+} from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
 
-const ONEMAP_TILE_BOUNDS: [[number, number], [number, number]] = [
-  [103.596, 1.1443],
-  [104.4309, 1.4835],
+const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
+  103.596,
+  1.1443,
+  104.4309,
+  1.4835,
 ]
 
-const MAP_BOUNDS: [[number, number], [number, number]] = [
+const MAP_BOUNDS: LngLatBoundsLike = [
   [103.596, 1.1443],
   [104.08, 1.4835],
 ]
 
-const ONEMAP_STYLE = {
+const ONEMAP_STYLE: StyleSpecification = {
   version: 8 as const,
   sources: {
     onemap: {
@@ -24,12 +31,7 @@ const ONEMAP_STYLE = {
       tileSize: 128,
       minzoom: 11,
       maxzoom: 20,
-      bounds: [
-        ONEMAP_TILE_BOUNDS[0][0],
-        ONEMAP_TILE_BOUNDS[0][1],
-        ONEMAP_TILE_BOUNDS[1][0],
-        ONEMAP_TILE_BOUNDS[1][1],
-      ],
+      bounds: ONEMAP_TILE_BOUNDS,
       attribution:
         '<a href="https://www.onemap.gov.sg/" target="_blank">OneMap</a> © contributors | <a href="https://www.sla.gov.sg/" target="_blank">Singapore Land Authority</a>',
     },
