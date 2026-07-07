@@ -87,14 +87,43 @@ uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G
 Each worker writes to the same `output/cells/{originId}.bin` checkpoint format. Logs go
 to `output/logs/parallel-worker-*.log`, and rerunning the command resumes safely.
 
-### Upload to R2 (once, after the run)
+### Compress and upload to R2 (once, after the run)
 
 One-time Cloudflare setup: create an R2 bucket, then under **R2 → Manage API Tokens**
 create a token with *Object Read & Write* on that bucket. Enable public access for the
 bucket (custom domain proxied through Cloudflare is best; the `r2.dev` dev URL works to
 start) and add a CORS policy allowing `GET` from your app origins.
 
+Put credentials and upload knobs in the repo-root `.env` file. Exported environment
+variables still take precedence if you need a one-off override.
+
 ```sh
-export R2_ACCOUNT_ID=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BUCKET=…
-uv run python upload.py   # cells/*.bin first, meta.json last (atomic-ish cutover)
+cd pipeline
+uv run python compress_cells.py   # gzip output/cells/ into output/cells-gz-l3/, print total size
+uv run python upload.py           # upload staged cells first, then meta.json last
 ```
+
+Useful `.env` values:
+
+```dotenv
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...
+
+UPLOAD_GZIP_LEVEL=3
+UPLOAD_COMPRESS_WORKERS=32
+UPLOAD_WORKERS=64
+UPLOAD_MAX_GB=10
+UPLOAD_ALLOW_OVER_LIMIT=0
+```
+
+`compress_cells.py` is safe to rerun. It skips fresh staged gzip files, removes staged
+files for deleted source cells, writes a manifest, and aborts if the compressed dataset
+exceeds `UPLOAD_MAX_GB`. Use `uv run python compress_cells.py --force` to recompress
+everything.
+
+`upload.py` requires a fresh compression manifest and refuses to upload if the staged
+files are stale. It keeps the public object names as `v1/cells/{cellId}.bin` while
+uploading gzip bytes with `Content-Encoding: gzip`, so the web app still fetches `.bin`
+files and receives decompressed raw bytes.
