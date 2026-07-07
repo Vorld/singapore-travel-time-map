@@ -33,8 +33,8 @@ Files r5 (our router) consumes, and where each comes from:
 | `routes.txt` (rail) | yes | Static line list (10 MRT/LRT lines), written by us | trivial |
 | `routes.txt` (bus) | yes | DataMall `BusServices` API | ready |
 | `trips.txt` + `frequencies.txt` | yes | Synthesized from headways (LTA map fragments); fixed 05:30–23:30 span. **Decision (Venu):** average headways are good enough; peak/off-peak averaged out | ready |
-| `stop_times.txt` (rail) | yes | Inter-station run times from SimplyGo profiles + adjacent pairs, sanity-checked (sole source — see §3) | ready, needs build |
-| `stop_times.txt` (bus) | yes | **Modeled**: cumulative distances from DataMall `BusRoutes` + a speed model of ours | gap — see below |
+| `stop_times.txt` (rail) | yes | Inter-station run times from SimplyGo profiles/adjacent pairs/local windows plus SBS Transit LRT charts, sanity-checked (see §3–4) | ready, needs build |
+| `stop_times.txt` (bus) | yes | DataMall first-bus timelines where clean, distance-curve fallback, plus configurable daytime runtime multiplier | ready, see below |
 | `calendar.txt` | yes | Weekday / Sat / Sun-PH day types straight from the LTA map tables | trivial |
 | `transfers.txt` | for correct interchanges | Vendored transfer-time sheet (below) + our fill-ins | ready, needs vetting |
 | `feed_info.txt` | recommended | Static, ours | trivial |
@@ -63,10 +63,10 @@ fragments** — no browser automation needed:
   first train (Mon–Fri / Sat / Sun-PH), last train, peak & off-peak frequency, and the peak
   period definitions.
 
-Covers every MRT and LRT line uniformly, including SBST-operated ones — so we never need to
-scrape SBS Transit's site (much of their data is images anyway).
+Covers every MRT and LRT line uniformly for frequencies and spans. Runtime derivation uses
+SimplyGo plus the SBS Transit LRT travel-time charts below.
 
-### 3. SimplyGo travel guide — official station-to-station travel times (all lines incl. LRT)
+### 3. SimplyGo travel guide — official station-to-station travel times
 
 `POST https://travelguide.simplygo.com.sg/MRT/PartialFareSearch` with form fields
 `BoardingStation=<id>&AlightingStation=<id>` returns HTML containing fares and
@@ -76,24 +76,56 @@ options at `https://travelguide.simplygo.com.sg/MRT` (184 stations, includes all
 Verified examples: Hougang→Kovan = 2 min; Bukit Panjang→Fajar (LRT) = 4 min;
 Admiralty→Aljunied = 42 min.
 
-**Method for run times** (revised after extraction): **adjacent pairs are the primary hop
-source** — all ~460 came back complete and direction-symmetric within 1 min. Terminus
-profiles turned out unusable as a derivation source because SimplyGo's router legitimately
-switches to faster parallel lines for far pairs (and CC is now a closed loop, so its profiles
-wrap); they serve only as cross-checks on monotonic segments. Whole-minute rounding: hops
-range 0–8 min (0 = sub-minute, e.g. Little India→Rochor; 7 = genuine long gaps like
-Expo→Changi Airport); the builder should floor 0-min hops at ~45 s. Checks live in
+**Method for run times** (revised after extraction): adjacent pairs are the local hop
+baseline — all ~460 came back complete and direction-symmetric within 1 min. On
+route-constrained MRT lines with clean terminal profiles (`EW`, `NE`, `TE`), the
+builder calibrates the adjacent hops so cumulative sums match SimplyGo's longer
+same-line profile times. This catches the dwell/rounding loss visible when summing many
+adjacent pairs (e.g. Tuas Link→Bedok). For shortcut-prone or topologically ambiguous
+lines (`NS`, `CC`, `DT`), direct 2-4 hop SimplyGo windows are vendored and used as
+conservative local lower bounds: calibration can raise hop sums to meet a window, but never
+lower them. `DT` is treated this way because long SimplyGo profiles can route via faster
+parallel lines instead of staying on the Downtown Line.
+The Changi branch (`CG`) uses the same conservative lower-bound logic against its existing
+all-pair branch measurement.
+Whole-minute rounding: hops range 0–8 min (0 = sub-minute, e.g. Little India→Rochor; 7 =
+genuine long gaps like Expo→Changi Airport); the builder floors 0-min hops at ~45 s. Checks live in
 `scripts/extract/check_simplygo.py`.
 
-**Decision (Venu, 2026-07-06):** SimplyGo is the *sole* source for rail run times.
+**Decision (Venu, revised 2026-07-07):** SimplyGo is the source for MRT run times and the
+fallback for Bukit Panjang LRT. SBS Transit published charts supersede SimplyGo-derived
+uniform rates for the SBS-operated Sengkang/Punggol LRT loops because the charts provide
+explicit adjacent hop timings.
 First-train differencing is dropped (first trains launch from multiple points along a line,
-making it fiddly). Sanity checks replace it: profiles monotonically increasing along each
-line, per-hop times within 1–4 min (MRT) / 1–2 min (LRT), and line end-to-end totals matching
-the handful of published journey times. Service span is fixed at 05:30–23:30 for all lines —
+making it fiddly). Sanity checks replace it: adjacent pairs must be direction-symmetric and
+plausible, profile-calibrated routes must match terminal-to-terminal SimplyGo totals, and
+window-calibrated routes must not undercut any vendored local window. Shortcut-prone full
+profiles stay excluded from derivation. Service span is fixed at 05:30–23:30 for all lines —
 with averaged frequencies, exact first/last times don't affect a typical-daytime isochrone
 (the archived LTA fragments hold the real spans if ever needed).
 
-### 4. Interchange transfer times — vendored community measurements
+### 4. SBS Transit travel-time charts — published Sengkang/Punggol LRT hop times
+
+SBS Transit publishes adjacent travel-time charts as image assets on its Travel Time page:
+`https://www.sbstransit.com.sg/travel-time`.
+
+The image timings are transcribed into `data/raw/sbs-transit/lrt_travel_times.csv`, one row
+per adjacent hop, with the source image URL retained:
+
+- `https://www.sbstransit.com.sg/Uploads/rail/SELRT.jpg` — Sengkang East Loop:
+  `STC→SE1→SE2→SE3→SE4→SE5→STC = 2,1,1,1,2,3 min`.
+- `https://www.sbstransit.com.sg/Uploads/rail/SWLRT.jpg` — Sengkang West Loop:
+  `STC→SW1→...→SW8→STC = 2,1,1,1,1,1,1,1,3 min`.
+- `https://www.sbstransit.com.sg/Uploads/rail/PELRT.jpg` — Punggol East Loop:
+  `PTC→PE1→...→PE7→PTC = 3,1,1,1,1,1,1,2 min`.
+- `https://www.sbstransit.com.sg/Uploads/rail/PWLRT.jpg` — Punggol West Loop:
+  `PTC→PW1→...→PW7→PTC = 2,1,1,1,1,1,1,3 min`.
+
+The builder uses these timings directly for `SKE`, `SKW`, `PGE`, and `PGW`, aligned with
+`topology.hops()`; reverse-direction GTFS trips use the reversed hop sequence. Bukit
+Panjang LRT is outside SBS Transit and remains on the SimplyGo all-pair fallback.
+
+### 5. Interchange transfer times — vendored community measurements
 
 Google Sheet found by Venu (public):
 `https://docs.google.com/spreadsheets/d/1e-Tuf6rHBFsgsuFN7XqbFL8ec_vdRjQw`
@@ -121,15 +153,15 @@ against the current network. Marina Bay and Bayfront have full directed-pair cov
    per-stop **first-bus times**, and the first departure is a single vehicle passing every
    stop — so differencing along the route gives *measured* scheduled run times (the
    first-train trick, valid here because one bus starts at one terminal).
-   - **Primary:** use the `WD_FirstBus` cumulative timeline directly as the trip's relative
-     `stop_times` (464/783 route-directions have fully monotonic chains; segments of the
-     rest are recoverable by breaking at decreases, which mark short-working trips).
+   - **Primary:** use the `WD_FirstBus` cumulative timeline as the trip's relative
+     `stop_times` wherever adjacent stop times are monotonic. As of the current dump,
+     95.9% of bus hops come from clean first-bus differencing.
    - **Fallback** for broken segments/missing times: a distance-dependent speed curve fitted
      from the ~24k measured hops (median 15 km/h for ≤1 km hops, 31 km/h for >3 km hops —
      express/highway stretches are captured automatically, no service classification needed).
-   - No flat-speed assumption anywhere. Caveat: first buses run ~05:00, so these times are
-     free-flow schedules (with LTA's built-in padding); if daytime isochrones look too
-     generous along bus corridors, a peak slowdown factor is the knob — but start without.
+   - `config.BUS_RUNTIME_MULTIPLIER` then inflates bus in-vehicle hop times only. Initial
+     value: `1.05`, a conservative daytime traffic adjustment over first-bus schedules. It
+     does not affect rail, walking, transfers, or waiting/headway costs.
    Waiting cost comes separately from averaged `BusServices` headways.
 2. **Whole-minute granularity** on SimplyGo times — mitigated by cumulative-profile scraping.
 3. **Station ID concordance** — we must build one mapping table joining LTA station codes
@@ -142,15 +174,17 @@ against the current network. Marina Bay and Bayfront have full directed-pair cov
 
 ## Extracted data (`data/raw/`)
 
-Extraction scripts live in `scripts/extract/` (one per source, rerunnable but not expected to
-be rerun). Extracted 2026-07-06:
+Extraction scripts live in `scripts/extract/` for scrapeable sources (rerunnable but not
+expected to be rerun). The SBS Transit LRT chart timings are manually transcribed. Extracted
+2026-07-06, with targeted rail timing additions on 2026-07-07:
 
 | Path | Contents |
 |---|---|
 | `lta-map/index.xml` + `{LINE}/{CODE}.html` | 182 raw station fragments (first/last train, frequencies, peak periods). `MISSING.txt`: DT36 listed in the index but 404s (unopened DTL extension) |
 | `simplygo/stations.csv` | SimplyGo numeric ID ↔ station name ↔ station codes (the concordance seed) |
-| `simplygo/travel_times.csv` | Station-pair travel times (1,175): per-line terminus profiles from both ends, all adjacent pairs both directions, all pairs within LRT petals/branches, + 150 random cross-line validation pairs |
-| `simplygo/raw_html.tar.gz` | Every raw response, re-parseable without re-scraping |
+| `simplygo/travel_times.csv` | Station-pair travel times (1,691): per-line terminus profiles from both ends, all adjacent pairs both directions, NS/CC/DT 2-4 hop windows, all pairs within LRT petals/branches, + 150 random cross-line validation pairs |
+| `simplygo/raw_html.tar.gz` | Every raw response, re-parseable without re-scraping; targeted 2026-07-07 NS/CC/DT window responses are under `windows/` |
+| `sbs-transit/lrt_travel_times.csv` | Manual transcription of SBS Transit SELRT/SWLRT/PELRT/PWLRT travel-time image charts, used as adjacent hop times for Sengkang/Punggol LRT |
 | `transfers/transfer_times.xlsx` + `timing.csv` + `remarks.txt` | Vendored interchange transfer sheet (70 directional rows after normalization + 34 remarks); xlsx preserves the original |
 | `datamall-static/*.zip` | Train Station, Train Station Exit, Station Codes/Chinese Names, Bus Stop Location shapefiles (keyless downloads) |
 | `datamall-bus/*.csv` | Full `BusStops` (5,205), `BusRoutes` (26,799), `BusServices` (796) API dumps; referential integrity verified |

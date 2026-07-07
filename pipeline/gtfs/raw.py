@@ -11,6 +11,7 @@ DATA_RAW = Path(__file__).parents[2] / "data" / "raw"
 
 SIMPLYGO_STATIONS = DATA_RAW / "simplygo" / "stations.csv"
 SIMPLYGO_TIMES = DATA_RAW / "simplygo" / "travel_times.csv"
+SBS_LRT_TIMES = DATA_RAW / "sbs-transit" / "lrt_travel_times.csv"
 TRANSFER_TIMING = DATA_RAW / "transfers" / "timing.csv"
 LTA_MAP_DIR = DATA_RAW / "lta-map"
 STATION_POLYGONS = DATA_RAW / "datamall-static" / "TrainStation_Mar2026.zip"

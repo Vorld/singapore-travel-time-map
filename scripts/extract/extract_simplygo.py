@@ -1,10 +1,12 @@
 """One-time extraction of SimplyGo station-to-station travel times.
 
 Strategy (see GTFS-SOURCES.md): per line, scrape cumulative profiles from both
-termini plus all adjacent pairs (both directions); small lines/LRT petals get
-all ordered pairs; plus a random cross-line validation sample. Times come back
-in whole minutes, so hop times are later estimated from the combined
-measurements rather than any single differenced pair.
+termini plus all adjacent pairs (both directions); NS/CC/DT also get direct 2-4
+hop sliding windows so local calibration does not rely on shortcut-prone
+terminus profiles; small lines/LRT petals get all ordered pairs; plus a random
+cross-line validation sample. Times come back in whole minutes, so hop times
+are later estimated from the combined measurements rather than any single
+differenced pair.
 
 Outputs under data/raw/simplygo/:
   stations.csv      — SimplyGo numeric id, display name, station codes
@@ -38,6 +40,8 @@ JUNCTIONS = {"CG": "EW4", "CE": "CC4"}
 ALL_PAIRS_LINES = {"SE", "SW", "PE", "PW", "CG", "CE", "BP"}
 # Closed loops: also join last numeric code back to first.
 LOOPS = {"BP": ("BP13", "BP6")}
+WINDOW_HOPS = (2, 3, 4)
+WINDOW_LINES = {"NS", "CC", "DT"}
 
 
 def parse_stations(html: str):
@@ -78,11 +82,11 @@ def code_to_station(stations):
 def plan_pairs(stations):
     lines = build_lines(stations)
     by_code = code_to_station(stations)
-    pairs = {}  # (from, to) -> kind, first kind wins
+    pairs = defaultdict(list)  # (from, to) -> [kind, ...], fetched once
 
     def add(a, b, kind):
-        if a != b and (a, b) not in pairs:
-            pairs[(a, b)] = kind
+        if a != b and kind not in pairs[(a, b)]:
+            pairs[(a, b)].append(kind)
 
     for line, members in lines.items():
         seq = [sid for _, sid in members]
@@ -106,6 +110,24 @@ def plan_pairs(stations):
         if by_code.get(a) and by_code.get(b):
             add(by_code[a], by_code[b], f"{line}-adjacent")
             add(by_code[b], by_code[a], f"{line}-adjacent")
+
+    for line in sorted(WINDOW_LINES):
+        if line not in lines:
+            continue
+        seq = [sid for _, sid in lines[line]]
+        if line == "CC":
+            seq = [sid for n, sid in lines[line] if n >= 4]  # CC4..CC34 loop, no CC1 branch
+        for i in range(len(seq)):
+            for gap in WINDOW_HOPS:
+                if line == "CC":
+                    forward = [seq[(i + k) % len(seq)] for k in range(gap + 1)]
+                    backward = [seq[(i - k) % len(seq)] for k in range(gap + 1)]
+                    add(forward[0], forward[-1], f"{line}-window")
+                    add(backward[0], backward[-1], f"{line}-window")
+                elif i + gap < len(seq):
+                    window = seq[i : i + gap + 1]
+                    add(window[0], window[-1], f"{line}-window")
+                    add(window[-1], window[0], f"{line}-window")
 
     rng = random.Random(42)
     ids = sorted(stations)
@@ -158,7 +180,7 @@ def main():
     mins_re = re.compile(r"(\d+)\s*mins")
     results, failures = [], []
     with tarfile.open(OUT / "raw_html.tar.gz", "w:gz") as tar:
-        for n, ((a, b), kind) in enumerate(sorted(pairs.items()), 1):
+        for n, ((a, b), kinds) in enumerate(sorted(pairs.items()), 1):
             html = fetch_pair(session, a, b)
             blob = html.encode()
             info = tarfile.TarInfo(f"{a}-{b}.html")
@@ -167,9 +189,11 @@ def main():
 
             m = mins_re.search(html)
             if m:
-                results.append((a, b, kind, int(m.group(1))))
+                for kind in kinds:
+                    results.append((a, b, kind, int(m.group(1))))
             else:
-                failures.append((a, b, kind))
+                for kind in kinds:
+                    failures.append((a, b, kind))
             if n % 100 == 0:
                 print(f"[{n}/{len(pairs)}] ok={len(results)} fail={len(failures)}")
             time.sleep(DELAY)

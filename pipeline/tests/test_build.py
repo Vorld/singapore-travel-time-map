@@ -31,4 +31,4 @@ def test_ns_end_to_end_time_is_plausible(tables):
     times = [st for st in tables["stop_times"] if st["trip_id"] == "NS_0"]
     first, last = times[0]["arrival_time"], times[-1]["arrival_time"]
     span_min = (int(last[:2]) * 60 + int(last[3:5])) - (int(first[:2]) * 60 + int(first[3:5]))
-    assert 55 <= span_min <= 75  # Jurong East -> Marina South Pier
+    assert 70 <= span_min <= 85  # Jurong East -> Marina South Pier
