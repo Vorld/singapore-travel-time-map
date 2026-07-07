@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     watch: {
-      ignored: ['**/public/data/**'],
+      ignored: ['**/public/data/**', '**/dist/**'],
     },
   },
 })

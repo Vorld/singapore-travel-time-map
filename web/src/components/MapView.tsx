@@ -8,7 +8,7 @@ const ONEMAP_STYLE = {
   sources: {
     onemap: {
       type: 'raster' as const,
-      tiles: ['https://www.onemap.gov.sg/maps/tiles/Default/{z}/{x}/{y}.png'],
+      tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
       tileSize: 256,
       maxzoom: 18,
       attribution:
@@ -23,15 +23,19 @@ const EMPTY: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
 interface Props {
   home: { lat: number; lng: number } | null
   boundary: MultiPolygon | null
+  /** MRT line colour for the reachable area (follows the time slider). */
+  areaColor: string
   onMapClick: (lat: number, lng: number) => void
 }
 
-export function MapView({ home, boundary, onMapClick }: Props) {
+export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
   const clickRef = useRef(onMapClick)
   clickRef.current = onMapClick
+  const colorRef = useRef(areaColor)
+  colorRef.current = areaColor
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -51,13 +55,13 @@ export function MapView({ home, boundary, onMapClick }: Props) {
         id: 'reachable-fill',
         type: 'fill',
         source: 'reachable',
-        paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.25 },
+        paint: { 'fill-color': colorRef.current, 'fill-opacity': 0.16 },
       })
       map.addLayer({
         id: 'reachable-line',
         type: 'line',
         source: 'reachable',
-        paint: { 'line-color': '#2563eb', 'line-width': 2 },
+        paint: { 'line-color': colorRef.current, 'line-width': 2 },
       })
     })
     map.on('click', (e) => clickRef.current(e.lngLat.lat, e.lngLat.lng))
@@ -65,6 +69,9 @@ export function MapView({ home, boundary, onMapClick }: Props) {
     return () => map.remove()
   }, [])
 
+  // Check for the source/layer directly rather than isStyleLoaded(): that
+  // flag flips false again while tiles stream in, and 'load' only ever fires
+  // once, so a deferred update queued after startup would be dropped.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -72,9 +79,17 @@ export function MapView({ home, boundary, onMapClick }: Props) {
       const source = map.getSource('reachable') as maplibregl.GeoJSONSource | undefined
       source?.setData(boundary ?? EMPTY)
     }
-    if (map.isStyleLoaded()) apply()
+    if (map.getSource('reachable')) apply()
     else map.once('load', apply)
   }, [boundary])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (!map.getLayer('reachable-fill')) return // initial colour is set at layer creation
+    map.setPaintProperty('reachable-fill', 'fill-color', areaColor)
+    map.setPaintProperty('reachable-line', 'line-color', areaColor)
+  }, [areaColor])
 
   useEffect(() => {
     const map = mapRef.current
@@ -82,7 +97,9 @@ export function MapView({ home, boundary, onMapClick }: Props) {
     markerRef.current?.remove()
     markerRef.current = null
     if (home) {
-      markerRef.current = new maplibregl.Marker({ color: '#dc2626' })
+      const el = document.createElement('div')
+      el.className = 'home-marker'
+      markerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([home.lng, home.lat])
         .addTo(map)
     }

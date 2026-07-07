@@ -4,7 +4,7 @@ interface Props {
 
 export function ErrorState({ message }: Props) {
   return (
-    <div className="notice notice-error" role="alert">
+    <div className="notice notice-error plate" role="alert">
       {message}
     </div>
   )

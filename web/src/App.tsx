@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EmptyState } from './components/EmptyState'
 import { ErrorState } from './components/ErrorState'
 import { MapView } from './components/MapView'
 import { SearchBox } from './components/SearchBox'
 import { TimeSlider } from './components/TimeSlider'
+import { stopIndex, TIME_STOPS } from './lib/timeStops'
 import { reachableArea } from './lib/contour'
 import { fetchMeta, fetchOrigin, type Meta } from './lib/data'
 import { centroid, snapToValidCell } from './lib/grid'
@@ -26,6 +27,11 @@ function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [home, setHome] = useState<Home | null>(null)
   const [minutes, setMinutes] = useState(45)
+  // The boundary is drawn at shownMinutes, which tweens toward minutes so the
+  // reachable area grows/shrinks through the in-between thresholds instead of
+  // jumping between shapes.
+  const [shownMinutes, setShownMinutes] = useState(45)
+  const shownRef = useRef(45)
   const [travelTimes, setTravelTimes] = useState<Uint8Array | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
@@ -79,18 +85,54 @@ function App() {
     )
   }
 
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shownRef.current = minutes
+      setShownMinutes(minutes)
+      return
+    }
+    const from = shownRef.current
+    if (from === minutes) return
+    const duration = 350
+    const start = performance.now()
+    let frame = requestAnimationFrame(function step(now: number) {
+      const t = Math.min((now - start) / duration, 1)
+      const eased = 1 - (1 - t) ** 3
+      shownRef.current = from + (minutes - from) * eased
+      setShownMinutes(shownRef.current)
+      if (t < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [minutes])
+
   const boundary = useMemo(
-    () => (meta && travelTimes ? reachableArea(meta.grid, travelTimes, minutes) : null),
-    [meta, travelTimes, minutes],
+    () => (meta && travelTimes ? reachableArea(meta.grid, travelTimes, shownMinutes) : null),
+    [meta, travelTimes, shownMinutes],
   )
 
+  // The selected time stop's MRT line colour drives the whole surface:
+  // slider, value pill, reachable area, home marker.
+  const line = TIME_STOPS[stopIndex(minutes)]
+
   return (
-    <div className="app">
-      <MapView home={home} boundary={boundary} onMapClick={selectHome} />
+    <div
+      className="app"
+      style={{ '--accent': line.color, '--accent-ink': line.ink } as CSSProperties}
+    >
+      <MapView home={home} boundary={boundary} areaColor={line.color} onMapClick={selectHome} />
       <div className="topbar">
         <SearchBox search={searchPlaces} onSelect={selectHome} onLocate={locate} />
         {status === 'idle' && <EmptyState />}
-        {status === 'loading' && <div className="notice">Working out your reachable area…</div>}
+        {status === 'loading' && (
+          <div className="notice plate">
+            Working out your reachable area
+            <span className="loading-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </div>
+        )}
         {status === 'error' && <ErrorState message={error} />}
       </div>
       <TimeSlider minutes={minutes} onChange={setMinutes} />
