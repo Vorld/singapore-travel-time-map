@@ -42,6 +42,16 @@ def pack_origin(grid: Grid, origin_id: int, matrix: pd.DataFrame) -> None:
     _write_bytes_atomic(cells_dir / f"{int(origin_id)}.bin", data)
 
 
+def read_meta_valid(grid: Grid) -> np.ndarray:
+    """Land-cell mask from output/meta.json, inverse of write_meta's bitmap."""
+    meta_path = OUTPUT_DIR / "meta.json"
+    if not meta_path.exists():
+        raise FileNotFoundError(f"{meta_path} missing — run run.py --prepare-only first")
+    meta = json.loads(meta_path.read_text())
+    bits = np.unpackbits(np.frombuffer(base64.b64decode(meta["cells"]), dtype=np.uint8))
+    return bits[: grid.rows * grid.cols].astype(bool)
+
+
 def write_meta(grid: Grid, valid_cells: np.ndarray) -> None:
     """valid_cells: bool array, True where the cell is land/served (has data)."""
     bitmap = np.packbits(valid_cells.astype(np.uint8))

@@ -46,3 +46,14 @@ def test_meta_grid_and_bitmap(tmp_path, monkeypatch):
 
     bits = np.unpackbits(np.frombuffer(base64.b64decode(meta["cells"]), np.uint8))[:n]
     assert (bits.astype(bool) == valid).all()
+
+
+def test_read_meta_valid_roundtrip(tmp_path, monkeypatch):
+    monkeypatch.setattr(pack, "OUTPUT_DIR", tmp_path)
+    grid = make_grid(5000)
+    n = grid.rows * grid.cols
+    valid = np.zeros(n, dtype=bool)
+    valid[[1, 4, n - 2]] = True
+
+    pack.write_meta(grid, valid)
+    assert (pack.read_meta_valid(grid) == valid).all()

@@ -113,7 +113,7 @@ def main() -> None:
             sample = ", ".join(str(i) for i in sorted(missing_ids)[:5])
             sys.exit(f"origin IDs outside grid: {sample}")
         print(f"origin shard: {len(requested_ids)} requested IDs")
-        valid = None
+        valid = pack.read_meta_valid(grid)  # run_parallel prepares meta.json up front
     else:
         print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
         network = build_network()
@@ -144,11 +144,17 @@ def main() -> None:
         print("building network (parses OSM + GTFS, takes a few minutes)…", flush=True)
         network = build_network()
 
+    # Route only to land cells (~half the grid is sea, and r5's propagation
+    # cost scales with destination count). pack_origin fills unrouted cells
+    # with UNREACHABLE, so the .bin output is unchanged. Spike runs have no
+    # mask yet and keep the full grid.
+    route_destinations = destinations if valid is None else destinations[valid]
+
     spike_valid = np.zeros(grid.rows * grid.cols, dtype=bool)
     started = time.time()
     for batch_start in range(0, len(origins), args.batch_size):
         batch = origins.iloc[batch_start : batch_start + args.batch_size]
-        result = compute_matrix(network, batch, destinations)
+        result = compute_matrix(network, batch, route_destinations)
         reached = result.dropna(subset=["travel_time"])
         spike_valid[np.unique(reached["to_id"].to_numpy(dtype=np.int64))] = True
         for origin_id in batch["id"]:
