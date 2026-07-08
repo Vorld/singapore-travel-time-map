@@ -13,6 +13,7 @@
   "dependencies": {
     "d3-contour": "^4.0.2",
     "maplibre-gl": "^5.24.0",
+    "polygon-clipping": "^0.15.7",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

@@ -5,7 +5,7 @@ import maplibregl, {
   type StyleSpecification,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { MultiPolygon } from 'geojson'
+import type { FeatureCollection, MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
 
 const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
@@ -15,10 +15,24 @@ const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
   1.4835,
 ]
 
-const MAP_BOUNDS: LngLatBoundsLike = [
+const SINGAPORE_BOUNDS: LngLatBoundsLike = [
   [103.596, 1.1443],
   [104.08, 1.4835],
 ]
+
+// maxBounds constrains the whole visible viewport, not just the map center.
+// Keep breathing room around Singapore so narrow phones can fit the island.
+const CAMERA_BOUNDS: LngLatBoundsLike = [
+  [103.4, 1.08],
+  [104.25, 1.6],
+]
+
+const MOBILE_FIT_PADDING = {
+  top: 88,
+  right: 16,
+  bottom: 128,
+  left: 16,
+}
 
 const ONEMAP_STYLE: StyleSpecification = {
   version: 8 as const,
@@ -29,7 +43,7 @@ const ONEMAP_STYLE: StyleSpecification = {
       // which keeps street labels sharp on high-DPI displays.
       tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey_HD/{z}/{x}/{y}.png'],
       tileSize: 128,
-      minzoom: 11,
+      minzoom: 8,
       maxzoom: 20,
       bounds: ONEMAP_TILE_BOUNDS,
       attribution:
@@ -43,16 +57,31 @@ const ONEMAP_STYLE: StyleSpecification = {
 }
 
 const EMPTY: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
+const EMPTY_FC: FeatureCollection = { type: 'FeatureCollection', features: [] }
+const REACHABLE_FILL_OPACITY = 0.16
+const HEATMAP_FILL_OPACITY = 0.5
+const HEATMAP_FRONTIER_OPACITY = 0.5
 
 interface Props {
   home: { lat: number; lng: number } | null
   boundary: MultiPolygon | null
   /** MRT line colour for the reachable area (follows the time slider). */
   areaColor: string
+  /** When non-null, the heatmap view is active: banded field replaces the single area. */
+  heatmap: FeatureCollection | null
+  /** Outer edge of everything reachable, traced for definition in heatmap view. */
+  frontier: MultiPolygon | null
   onMapClick: (lat: number, lng: number) => void
 }
 
-export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
+export function MapView({
+  home,
+  boundary,
+  areaColor,
+  heatmap,
+  frontier,
+  onMapClick,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
@@ -60,15 +89,22 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
   colorRef.current = areaColor
+  // In heatmap view the pin wears a neutral ring (matching the plate) instead of an
+  // accent colour that no longer maps to one selected travel-time area.
+  const heatmapOnRef = useRef(heatmap !== null)
+  heatmapOnRef.current = heatmap !== null
 
   useEffect(() => {
+    const isNarrow = containerRef.current!.clientWidth < 520
     const map = new maplibregl.Map({
       container: containerRef.current!,
       style: ONEMAP_STYLE,
-      center: [103.8198, 1.3521],
-      zoom: 11,
+      bounds: SINGAPORE_BOUNDS,
+      fitBoundsOptions: { padding: isNarrow ? MOBILE_FIT_PADDING : 32, maxZoom: 11.2 },
+      minZoom: isNarrow ? 8.5 : 10.4,
       maxZoom: 18.5,
-      maxBounds: MAP_BOUNDS,
+      maxBounds: CAMERA_BOUNDS,
+      renderWorldCopies: false,
       attributionControl: { compact: false },
     })
     map.on('load', () => {
@@ -77,13 +113,36 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
         id: 'reachable-fill',
         type: 'fill',
         source: 'reachable',
-        paint: { 'fill-color': colorRef.current, 'fill-opacity': 0.16 },
+        paint: { 'fill-color': colorRef.current, 'fill-opacity': REACHABLE_FILL_OPACITY },
       })
       map.addLayer({
         id: 'reachable-line',
         type: 'line',
         source: 'reachable',
-        paint: { 'line-color': colorRef.current, 'line-width': 2 },
+        paint: { 'line-color': colorRef.current, 'line-width': 2, 'line-opacity': 1 },
+      })
+
+      // Heatmap layers sit above the single-area layers; only one set is visible at a
+      // time. No JS animation here: heatmap mode should switch immediately.
+      map.addSource('heatmap', { type: 'geojson', data: EMPTY_FC })
+      map.addLayer({
+        id: 'heatmap-fill',
+        type: 'fill',
+        source: 'heatmap',
+        layout: { visibility: 'none' },
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': HEATMAP_FILL_OPACITY },
+      })
+      map.addSource('heatmap-frontier', { type: 'geojson', data: EMPTY })
+      map.addLayer({
+        id: 'heatmap-frontier-line',
+        type: 'line',
+        source: 'heatmap-frontier',
+        layout: { visibility: 'none' },
+        paint: {
+          'line-color': '#101113',
+          'line-width': 1.25,
+          'line-opacity': HEATMAP_FRONTIER_OPACITY,
+        },
       })
     })
     map.on('click', (e) => clickRef.current(e.lngLat.lat, e.lngLat.lng))
@@ -113,6 +172,27 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
     map.setPaintProperty('reachable-line', 'line-color', areaColor)
   }, [areaColor])
 
+  // Heatmap data + mode toggle: instant swap between the single reachable area and
+  // the banded field. Guard on getSource for the same reason as the boundary effect above.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const apply = () => {
+      const bands = map.getSource('heatmap') as maplibregl.GeoJSONSource | undefined
+      const edge = map.getSource('heatmap-frontier') as maplibregl.GeoJSONSource | undefined
+      if (!bands || !edge) return
+      const on = heatmap !== null
+      bands.setData(heatmap ?? EMPTY_FC)
+      edge.setData(frontier ?? EMPTY)
+      map.setLayoutProperty('heatmap-fill', 'visibility', on ? 'visible' : 'none')
+      map.setLayoutProperty('heatmap-frontier-line', 'visibility', on ? 'visible' : 'none')
+      map.setLayoutProperty('reachable-fill', 'visibility', on ? 'none' : 'visible')
+      map.setLayoutProperty('reachable-line', 'visibility', on ? 'none' : 'visible')
+    }
+    if (map.getSource('heatmap')) apply()
+    else map.once('load', apply)
+  }, [heatmap, frontier])
+
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -120,12 +200,18 @@ export function MapView({ home, boundary, areaColor, onMapClick }: Props) {
     markerRef.current = null
     if (home) {
       const el = document.createElement('div')
-      el.className = 'home-marker'
+      el.className = heatmapOnRef.current ? 'home-marker neutral' : 'home-marker'
       markerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([home.lng, home.lat])
         .addTo(map)
     }
   }, [home])
+
+  // Swap the pin's ring between accent (reach) and neutral (heatmap) live, without
+  // recreating the marker, when the mode changes under a fixed home.
+  useEffect(() => {
+    markerRef.current?.getElement().classList.toggle('neutral', heatmap !== null)
+  }, [heatmap])
 
   return <div ref={containerRef} className="map" />
 }

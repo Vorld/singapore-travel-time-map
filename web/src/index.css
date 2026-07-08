@@ -318,6 +318,78 @@ body {
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
 
+/* Heatmap toggle: a station-roundel emblem on the "Travel time" title. Pressing it
+   blooms the reach rings into the map's banded heatmap. Ghost-styled and docked to
+   the title (left), so it never competes with the value pill or reflows when the
+   pill hides in heatmap view. */
+.time-slider-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.heatmap-toggle {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: var(--surface-raise);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: color 150ms ease-out, background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+/* Keep the emblem compact but the touch target ≥ 44px. */
+.heatmap-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+}
+
+.heatmap-toggle:hover:not(:disabled) {
+  border-color: var(--text-soft);
+  background: var(--hairline);
+  color: var(--text);
+}
+
+/* On: the emblem lights up and its centre fills — the rings "bloom". */
+.heatmap-toggle[aria-pressed='true'] {
+  border-color: var(--text);
+  color: var(--text);
+  background: rgb(255 255 255 / 0.14);
+}
+
+.heatmap-toggle[aria-pressed='true'] .heatmap-icon circle:nth-child(2) {
+  fill: currentColor;
+  fill-opacity: 0.3;
+}
+
+.heatmap-toggle:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.heatmap-icon {
+  display: block;
+}
+
+.time-legend-bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 0.625rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
 /* Track geometry: thumb is 28px wide, so the usable track is inset 14px
    on each side; ticks use the same inset to stay under the thumb centre. */
 .time-track {
@@ -456,6 +528,11 @@ body {
   transition: border-color 300ms ease-out;
 }
 
+/* Heatmap view: neutral ring matching the dark card, not a stale accent colour. */
+.home-marker.neutral {
+  border-color: var(--surface);
+}
+
 @keyframes marker-in {
   from {
     transform: scale(0.4);
@@ -479,7 +556,8 @@ body {
   .time-track input::-webkit-slider-thumb,
   .time-track input::-moz-range-thumb,
   .searchbox-row .locate,
-  .search-results button {
+  .search-results button,
+  .heatmap-toggle {
     transition: none;
   }
 }

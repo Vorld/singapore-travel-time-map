@@ -6,6 +6,7 @@ import { SearchBox } from './components/SearchBox'
 import { TimeSlider } from './components/TimeSlider'
 import { stopIndex, TIME_STOPS } from './lib/timeStops'
 import { reachableArea } from './lib/contour'
+import { heatmapBands } from './lib/heatmap'
 import { fetchMeta, fetchOrigin, type Meta } from './lib/data'
 import { centroid, snapToValidCell } from './lib/grid'
 import { searchPlaces } from './lib/onemap'
@@ -32,9 +33,12 @@ function App() {
   // jumping between shapes.
   const [shownMinutes, setShownMinutes] = useState(45)
   const shownRef = useRef(45)
+  const shownFrameRef = useRef<number | null>(null)
+  const shownTravelTimesRef = useRef<Uint8Array | null>(null)
   const [travelTimes, setTravelTimes] = useState<Uint8Array | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
+  const [view, setView] = useState<'reach' | 'heatmap'>('reach')
 
   useEffect(() => {
     fetchMeta()
@@ -56,6 +60,12 @@ function App() {
       return
     }
     const snapped = centroid(meta.grid, cellId)
+    if (shownFrameRef.current !== null) {
+      cancelAnimationFrame(shownFrameRef.current)
+      shownFrameRef.current = null
+    }
+    shownRef.current = 0
+    setShownMinutes(0)
     setHome({ ...snapped, cellId })
     setTravelTimes(null)
     setStatus('loading')
@@ -86,15 +96,25 @@ function App() {
   }
 
   useEffect(() => {
+    if (!travelTimes) {
+      shownTravelTimesRef.current = null
+      return
+    }
+
+    const isNewOrigin = shownTravelTimesRef.current !== travelTimes
+    shownTravelTimesRef.current = travelTimes
+    const from = isNewOrigin ? 0 : shownRef.current
+
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       shownRef.current = minutes
       setShownMinutes(minutes)
       return
     }
-    const from = shownRef.current
     if (from === minutes) return
     const duration = 350
     const start = performance.now()
+    shownRef.current = from
+    setShownMinutes(from)
     let frame = requestAnimationFrame(function step(now: number) {
       const t = Math.min((now - start) / duration, 1)
       const eased = 1 - (1 - t) ** 3
@@ -102,12 +122,33 @@ function App() {
       setShownMinutes(shownRef.current)
       if (t < 1) frame = requestAnimationFrame(step)
     })
-    return () => cancelAnimationFrame(frame)
-  }, [minutes])
+    shownFrameRef.current = frame
+    return () => {
+      cancelAnimationFrame(frame)
+      if (shownFrameRef.current === frame) shownFrameRef.current = null
+    }
+  }, [minutes, travelTimes])
 
   const boundary = useMemo(
     () => (meta && travelTimes ? reachableArea(meta.grid, travelTimes, shownMinutes) : null),
     [meta, travelTimes, shownMinutes],
+  )
+
+  // Heatmap view can be requested before data exists; the map layers activate once
+  // the selected origin's reachable field exists. Keep this independent of `status`:
+  // an invalid follow-up tap shows an error notice but should not discard the current
+  // valid pin's heatmap.
+  const heatmapRequested = view === 'heatmap'
+  const heatmapReady = !!meta && !!travelTimes
+  const heatmapActive = heatmapRequested && heatmapReady
+  const heatmap = useMemo(
+    () => (heatmapActive && meta && travelTimes ? heatmapBands(meta.grid, travelTimes) : null),
+    [heatmapActive, meta, travelTimes],
+  )
+  const frontier = useMemo(
+    // 254 = the whole reachable field (255 marks unreachable cells).
+    () => (heatmapActive && meta && travelTimes ? reachableArea(meta.grid, travelTimes, 254) : null),
+    [heatmapActive, meta, travelTimes],
   )
 
   // The selected time stop's MRT line colour drives the whole surface:
@@ -119,7 +160,14 @@ function App() {
       className="app"
       style={{ '--accent': line.color, '--accent-ink': line.ink } as CSSProperties}
     >
-      <MapView home={home} boundary={boundary} areaColor={line.color} onMapClick={selectHome} />
+      <MapView
+        home={home}
+        boundary={boundary}
+        areaColor={line.color}
+        heatmap={heatmap}
+        frontier={frontier}
+        onMapClick={selectHome}
+      />
       <div className="topbar">
         <SearchBox search={searchPlaces} onSelect={selectHome} onLocate={locate} />
         {status === 'idle' && <EmptyState />}
@@ -135,7 +183,12 @@ function App() {
         )}
         {status === 'error' && <ErrorState message={error} />}
       </div>
-      <TimeSlider minutes={minutes} onChange={setMinutes} />
+      <TimeSlider
+        minutes={minutes}
+        onChange={setMinutes}
+        heatmap={heatmapRequested}
+        onToggleHeatmap={() => setView((v) => (v === 'heatmap' ? 'reach' : 'heatmap'))}
+      />
     </div>
   )
 }
