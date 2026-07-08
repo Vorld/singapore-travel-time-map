@@ -79,6 +79,10 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
   colorRef.current = areaColor
+  // In heatmap view the pin wears a neutral ring (matching the plate) instead of a
+  // now-meaningless accent colour. Ref so marker creation reads the current mode.
+  const heatmapOnRef = useRef(heatmap !== null)
+  heatmapOnRef.current = heatmap !== null
 
   useEffect(() => {
     const isNarrow = containerRef.current!.clientWidth < 520
@@ -182,12 +186,18 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
     markerRef.current = null
     if (home) {
       const el = document.createElement('div')
-      el.className = 'home-marker'
+      el.className = heatmapOnRef.current ? 'home-marker neutral' : 'home-marker'
       markerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([home.lng, home.lat])
         .addTo(map)
     }
   }, [home])
+
+  // Swap the pin's ring between accent (reach) and neutral (heatmap) live, without
+  // recreating the marker, when the mode changes under a fixed home.
+  useEffect(() => {
+    markerRef.current?.getElement().classList.toggle('neutral', heatmap !== null)
+  }, [heatmap])
 
   return <div ref={containerRef} className="map" />
 }

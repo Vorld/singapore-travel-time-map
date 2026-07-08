@@ -8,7 +8,9 @@ interface Props {
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
   onToggleHeatmap: () => void
-  /** Show the heatmap toggle only once there's a reachable field to colour. */
+  /** Render the toggle (once a start exists) so it doesn't pop in and out. */
+  showToggle: boolean
+  /** Enable the toggle only once a reachable field is ready to colour. */
   canHeatmap: boolean
 }
 
@@ -17,7 +19,14 @@ const RAMP = `linear-gradient(90deg in oklab, ${rampGradientStops()})`
 const FIRST = TIME_STOPS[0].minutes
 const LAST = TIME_STOPS[TIME_STOPS.length - 1].minutes
 
-export function TimeSlider({ minutes, onChange, heatmap, onToggleHeatmap, canHeatmap }: Props) {
+export function TimeSlider({
+  minutes,
+  onChange,
+  heatmap,
+  onToggleHeatmap,
+  showToggle,
+  canHeatmap,
+}: Props) {
   const index = stopIndex(minutes)
   const progress = index / (TIME_STOPS.length - 1)
 
@@ -31,16 +40,28 @@ export function TimeSlider({ minutes, onChange, heatmap, onToggleHeatmap, canHea
               {TIME_STOPS[index].minutes} min
             </output>
           )}
-          {canHeatmap && (
+          {showToggle && (
             <button
               type="button"
               className="heatmap-toggle"
               aria-pressed={heatmap}
               aria-label="Heatmap"
               title="Heatmap"
+              disabled={!canHeatmap}
               onClick={onToggleHeatmap}
             >
-              <span className="heatmap-swatch" style={{ background: RAMP }} aria-hidden="true" />
+              <svg
+                className="heatmap-icon"
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle cx="9" cy="9" r="7.25" stroke="currentColor" strokeWidth="1.4" />
+                <circle cx="9" cy="9" r="4.25" stroke="currentColor" strokeWidth="1.4" />
+                <circle cx="9" cy="9" r="1.4" fill="currentColor" />
+              </svg>
             </button>
           )}
         </div>

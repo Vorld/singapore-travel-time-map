@@ -163,6 +163,7 @@ function App() {
         onChange={setMinutes}
         heatmap={heatmapOn}
         onToggleHeatmap={() => setView((v) => (v === 'heatmap' ? 'reach' : 'heatmap'))}
+        showToggle={home !== null}
         canHeatmap={canHeatmap}
       />
     </div>
