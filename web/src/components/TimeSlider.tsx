@@ -27,13 +27,7 @@ export function TimeSlider({
   return (
     <div className="time-slider plate">
       <div className="time-slider-header">
-        <label htmlFor="time-range">Travel time</label>
-        <div className="time-slider-tools">
-          {!heatmap && (
-            <output htmlFor="time-range" className="time-value">
-              {TIME_STOPS[index].minutes} min
-            </output>
-          )}
+        <div className="time-slider-title">
           <button
             type="button"
             className="heatmap-toggle"
@@ -44,8 +38,8 @@ export function TimeSlider({
           >
             <svg
               className="heatmap-icon"
-              width="18"
-              height="18"
+              width="16"
+              height="16"
               viewBox="0 0 18 18"
               fill="none"
               aria-hidden="true"
@@ -55,7 +49,13 @@ export function TimeSlider({
               <circle cx="9" cy="9" r="1.4" fill="currentColor" />
             </svg>
           </button>
+          <label htmlFor="time-range">Travel time</label>
         </div>
+        {!heatmap && (
+          <output htmlFor="time-range" className="time-value">
+            {TIME_STOPS[index].minutes} min
+          </output>
+        )}
       </div>
 
       {heatmap ? (
