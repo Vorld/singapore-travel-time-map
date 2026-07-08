@@ -127,14 +127,25 @@ export function MapView({
     map.on('load', () => {
       map.addSource('start-outlines', { type: 'geojson', data: EMPTY_FC })
       map.addLayer({
-        id: 'start-outline-lines',
+        id: 'start-outline-halo',
         type: 'line',
         source: 'start-outlines',
         layout: { visibility: 'none' },
         paint: {
           'line-color': '#f7f8f8',
+          'line-width': 4.5,
+          'line-opacity': 0.72,
+        },
+      })
+      map.addLayer({
+        id: 'start-outline-lines',
+        type: 'line',
+        source: 'start-outlines',
+        layout: { visibility: 'none' },
+        paint: {
+          'line-color': '#101113',
           'line-width': 1.75,
-          'line-opacity': 0.42,
+          'line-opacity': 0.55,
         },
       })
 
@@ -207,9 +218,10 @@ export function MapView({
     if (!map) return
     const apply = () => {
       const source = map.getSource('start-outlines') as maplibregl.GeoJSONSource | undefined
-      if (!source || !map.getLayer('start-outline-lines')) return
+      if (!source || !map.getLayer('start-outline-halo') || !map.getLayer('start-outline-lines')) return
       const on = individualAreas.length > 0 && heatmap === null
       source.setData(on ? multiPolygonsToFeatureCollection(individualAreas) : EMPTY_FC)
+      map.setLayoutProperty('start-outline-halo', 'visibility', on ? 'visible' : 'none')
       map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'visible' : 'none')
     }
     if (map.getSource('start-outlines')) apply()
@@ -232,6 +244,9 @@ export function MapView({
       map.setLayoutProperty('heatmap-frontier-line', 'visibility', on ? 'visible' : 'none')
       map.setLayoutProperty('reachable-fill', 'visibility', on ? 'none' : 'visible')
       map.setLayoutProperty('reachable-line', 'visibility', on ? 'none' : 'visible')
+      if (map.getLayer('start-outline-halo')) {
+        map.setLayoutProperty('start-outline-halo', 'visibility', on ? 'none' : 'visible')
+      }
       if (map.getLayer('start-outline-lines')) {
         map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'none' : 'visible')
       }
@@ -245,16 +260,18 @@ export function MapView({
     if (!map) return
     markerRefs.current.forEach((marker) => marker.remove())
     markerRefs.current = []
+    const showNumbers = starts.length > 1
     starts.forEach((start, index) => {
       const el = document.createElement('div')
       const classes = [
         'home-marker',
         'start-marker',
+        showNumbers ? '' : 'solo',
         focusedStartIndex === index ? 'focused' : 'unfocused',
         heatmapOnRef.current ? 'neutral' : '',
       ]
       el.className = classes.filter(Boolean).join(' ')
-      el.textContent = String(index + 1)
+      el.textContent = showNumbers ? String(index + 1) : ''
       markerRefs.current.push(
         new maplibregl.Marker({ element: el })
         .setLngLat([start.lng, start.lat])
