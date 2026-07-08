@@ -33,6 +33,8 @@ function App() {
   // jumping between shapes.
   const [shownMinutes, setShownMinutes] = useState(45)
   const shownRef = useRef(45)
+  const shownFrameRef = useRef<number | null>(null)
+  const shownTravelTimesRef = useRef<Uint8Array | null>(null)
   const [travelTimes, setTravelTimes] = useState<Uint8Array | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
@@ -58,6 +60,12 @@ function App() {
       return
     }
     const snapped = centroid(meta.grid, cellId)
+    if (shownFrameRef.current !== null) {
+      cancelAnimationFrame(shownFrameRef.current)
+      shownFrameRef.current = null
+    }
+    shownRef.current = 0
+    setShownMinutes(0)
     setHome({ ...snapped, cellId })
     setTravelTimes(null)
     setStatus('loading')
@@ -88,15 +96,25 @@ function App() {
   }
 
   useEffect(() => {
+    if (!travelTimes) {
+      shownTravelTimesRef.current = null
+      return
+    }
+
+    const isNewOrigin = shownTravelTimesRef.current !== travelTimes
+    shownTravelTimesRef.current = travelTimes
+    const from = isNewOrigin ? 0 : shownRef.current
+
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       shownRef.current = minutes
       setShownMinutes(minutes)
       return
     }
-    const from = shownRef.current
     if (from === minutes) return
     const duration = 350
     const start = performance.now()
+    shownRef.current = from
+    setShownMinutes(from)
     let frame = requestAnimationFrame(function step(now: number) {
       const t = Math.min((now - start) / duration, 1)
       const eased = 1 - (1 - t) ** 3
@@ -104,8 +122,12 @@ function App() {
       setShownMinutes(shownRef.current)
       if (t < 1) frame = requestAnimationFrame(step)
     })
-    return () => cancelAnimationFrame(frame)
-  }, [minutes])
+    shownFrameRef.current = frame
+    return () => {
+      cancelAnimationFrame(frame)
+      if (shownFrameRef.current === frame) shownFrameRef.current = null
+    }
+  }, [minutes, travelTimes])
 
   const boundary = useMemo(
     () => (meta && travelTimes ? reachableArea(meta.grid, travelTimes, shownMinutes) : null),

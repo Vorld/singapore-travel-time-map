@@ -58,6 +58,9 @@ const ONEMAP_STYLE: StyleSpecification = {
 
 const EMPTY: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
 const EMPTY_FC: FeatureCollection = { type: 'FeatureCollection', features: [] }
+const REACHABLE_FILL_OPACITY = 0.16
+const HEATMAP_FILL_OPACITY = 0.5
+const HEATMAP_FRONTIER_OPACITY = 0.5
 
 interface Props {
   home: { lat: number; lng: number } | null
@@ -71,7 +74,14 @@ interface Props {
   onMapClick: (lat: number, lng: number) => void
 }
 
-export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapClick }: Props) {
+export function MapView({
+  home,
+  boundary,
+  areaColor,
+  heatmap,
+  frontier,
+  onMapClick,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
@@ -79,8 +89,8 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
   colorRef.current = areaColor
-  // In heatmap view the pin wears a neutral ring (matching the plate) instead of a
-  // now-meaningless accent colour. Ref so marker creation reads the current mode.
+  // In heatmap view the pin wears a neutral ring (matching the plate) instead of an
+  // accent colour that no longer maps to one selected travel-time area.
   const heatmapOnRef = useRef(heatmap !== null)
   heatmapOnRef.current = heatmap !== null
 
@@ -103,24 +113,24 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
         id: 'reachable-fill',
         type: 'fill',
         source: 'reachable',
-        paint: { 'fill-color': colorRef.current, 'fill-opacity': 0.16 },
+        paint: { 'fill-color': colorRef.current, 'fill-opacity': REACHABLE_FILL_OPACITY },
       })
       map.addLayer({
         id: 'reachable-line',
         type: 'line',
         source: 'reachable',
-        paint: { 'line-color': colorRef.current, 'line-width': 2 },
+        paint: { 'line-color': colorRef.current, 'line-width': 2, 'line-opacity': 1 },
       })
 
       // Heatmap layers sit above the single-area layers; only one set is visible at a
-      // time (toggled below). Each band feature carries its own `color` property.
+      // time. No JS animation here: heatmap mode should switch immediately.
       map.addSource('heatmap', { type: 'geojson', data: EMPTY_FC })
       map.addLayer({
         id: 'heatmap-fill',
         type: 'fill',
         source: 'heatmap',
         layout: { visibility: 'none' },
-        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.5 },
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': HEATMAP_FILL_OPACITY },
       })
       map.addSource('heatmap-frontier', { type: 'geojson', data: EMPTY })
       map.addLayer({
@@ -128,7 +138,11 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
         type: 'line',
         source: 'heatmap-frontier',
         layout: { visibility: 'none' },
-        paint: { 'line-color': '#101113', 'line-width': 1.25, 'line-opacity': 0.5 },
+        paint: {
+          'line-color': '#101113',
+          'line-width': 1.25,
+          'line-opacity': HEATMAP_FRONTIER_OPACITY,
+        },
       })
     })
     map.on('click', (e) => clickRef.current(e.lngLat.lat, e.lngLat.lng))
@@ -158,8 +172,8 @@ export function MapView({ home, boundary, areaColor, heatmap, frontier, onMapCli
     map.setPaintProperty('reachable-line', 'line-color', areaColor)
   }, [areaColor])
 
-  // Heatmap data + mode toggle: swap between the single reachable area and the banded
-  // field. Guard on getSource for the same reason as the boundary effect above.
+  // Heatmap data + mode toggle: instant swap between the single reachable area and
+  // the banded field. Guard on getSource for the same reason as the boundary effect above.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
