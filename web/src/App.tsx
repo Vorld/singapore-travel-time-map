@@ -6,6 +6,7 @@ import { SearchBox } from './components/SearchBox'
 import { TimeSlider } from './components/TimeSlider'
 import { stopIndex, TIME_STOPS } from './lib/timeStops'
 import { reachableArea } from './lib/contour'
+import { heatmapBands } from './lib/heatmap'
 import { fetchMeta, fetchOrigin, type Meta } from './lib/data'
 import { centroid, snapToValidCell } from './lib/grid'
 import { searchPlaces } from './lib/onemap'
@@ -35,6 +36,7 @@ function App() {
   const [travelTimes, setTravelTimes] = useState<Uint8Array | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
+  const [view, setView] = useState<'reach' | 'heatmap'>('reach')
 
   useEffect(() => {
     fetchMeta()
@@ -110,6 +112,20 @@ function App() {
     [meta, travelTimes, shownMinutes],
   )
 
+  // Heatmap view: a banded field coloured by travel time, computed once per origin.
+  // Available only once a reachable field exists; toggling never touches reach mode.
+  const canHeatmap = status === 'ready' && !!meta && !!travelTimes
+  const heatmapOn = view === 'heatmap' && canHeatmap
+  const heatmap = useMemo(
+    () => (heatmapOn && meta && travelTimes ? heatmapBands(meta.grid, travelTimes) : null),
+    [heatmapOn, meta, travelTimes],
+  )
+  const frontier = useMemo(
+    // 254 = the whole reachable field (255 marks unreachable cells).
+    () => (heatmapOn && meta && travelTimes ? reachableArea(meta.grid, travelTimes, 254) : null),
+    [heatmapOn, meta, travelTimes],
+  )
+
   // The selected time stop's MRT line colour drives the whole surface:
   // slider, value pill, reachable area, home marker.
   const line = TIME_STOPS[stopIndex(minutes)]
@@ -119,7 +135,14 @@ function App() {
       className="app"
       style={{ '--accent': line.color, '--accent-ink': line.ink } as CSSProperties}
     >
-      <MapView home={home} boundary={boundary} areaColor={line.color} onMapClick={selectHome} />
+      <MapView
+        home={home}
+        boundary={boundary}
+        areaColor={line.color}
+        heatmap={heatmap}
+        frontier={frontier}
+        onMapClick={selectHome}
+      />
       <div className="topbar">
         <SearchBox search={searchPlaces} onSelect={selectHome} onLocate={locate} />
         {status === 'idle' && <EmptyState />}
@@ -135,7 +158,13 @@ function App() {
         )}
         {status === 'error' && <ErrorState message={error} />}
       </div>
-      <TimeSlider minutes={minutes} onChange={setMinutes} />
+      <TimeSlider
+        minutes={minutes}
+        onChange={setMinutes}
+        heatmap={heatmapOn}
+        onToggleHeatmap={() => setView((v) => (v === 'heatmap' ? 'reach' : 'heatmap'))}
+        canHeatmap={canHeatmap}
+      />
     </div>
   )
 }

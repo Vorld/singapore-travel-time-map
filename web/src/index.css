@@ -318,6 +318,62 @@ body {
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
 
+/* Heatmap toggle + legend: same plate, the track becomes a static gradient bar. */
+.time-slider-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.heatmap-toggle {
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: var(--surface-raise);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+/* Keep the visual glyph compact but the touch target ≥ 44px. */
+.heatmap-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.heatmap-toggle:hover {
+  border-color: var(--text-soft);
+}
+
+.heatmap-toggle[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.heatmap-swatch {
+  width: 1.125rem;
+  height: 0.75rem;
+  border-radius: 0.1875rem;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.time-legend-bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 0.625rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
 /* Track geometry: thumb is 28px wide, so the usable track is inset 14px
    on each side; ticks use the same inset to stay under the thumb centre. */
 .time-track {
@@ -479,7 +535,8 @@ body {
   .time-track input::-webkit-slider-thumb,
   .time-track input::-moz-range-thumb,
   .searchbox-row .locate,
-  .search-results button {
+  .search-results button,
+  .heatmap-toggle {
     transition: none;
   }
 }
