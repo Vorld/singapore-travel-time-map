@@ -330,35 +330,39 @@ body {
 
 .heatmap-toggle {
   position: relative;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   flex-shrink: 0;
   padding: 0;
   display: grid;
   place-items: center;
-  border: none;
+  border: 1px solid var(--hairline);
   border-radius: 50%;
-  background: none;
+  background: var(--surface-raise);
   color: var(--text-soft);
   cursor: pointer;
-  transition: color 150ms ease-out, background-color 150ms ease-out;
+  transition: color 150ms ease-out, background-color 150ms ease-out,
+    border-color 150ms ease-out;
 }
 
 /* Keep the emblem compact but the touch target ≥ 44px. */
 .heatmap-toggle::after {
   content: '';
   position: absolute;
-  inset: -0.75rem;
+  inset: -0.5rem;
 }
 
 .heatmap-toggle:hover:not(:disabled) {
+  border-color: var(--text-soft);
+  background: var(--hairline);
   color: var(--text);
 }
 
 /* On: the emblem lights up and its centre fills — the rings "bloom". */
 .heatmap-toggle[aria-pressed='true'] {
+  border-color: var(--text);
   color: var(--text);
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.14);
 }
 
 .heatmap-toggle[aria-pressed='true'] .heatmap-icon circle:nth-child(2) {
