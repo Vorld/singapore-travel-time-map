@@ -5,7 +5,7 @@ import maplibregl, {
   type StyleSpecification,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { FeatureCollection, MultiPolygon } from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
 
 const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
@@ -62,9 +62,24 @@ const REACHABLE_FILL_OPACITY = 0.16
 const HEATMAP_FILL_OPACITY = 0.5
 const HEATMAP_FRONTIER_OPACITY = 0.5
 
+function multiPolygonsToFeatureCollection(polygons: readonly MultiPolygon[]): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: polygons.map(
+      (geometry, index): Feature => ({
+        type: 'Feature',
+        properties: { start: index + 1 },
+        geometry,
+      }),
+    ),
+  }
+}
+
 interface Props {
-  home: { lat: number; lng: number } | null
+  starts: readonly { lat: number; lng: number }[]
+  focusedStartIndex: number | null
   boundary: MultiPolygon | null
+  individualAreas: MultiPolygon[]
   /** MRT line colour for the reachable area (follows the time slider). */
   areaColor: string
   /** When non-null, the heatmap view is active: banded field replaces the single area. */
@@ -75,8 +90,10 @@ interface Props {
 }
 
 export function MapView({
-  home,
+  starts,
+  focusedStartIndex,
   boundary,
+  individualAreas,
   areaColor,
   heatmap,
   frontier,
@@ -84,7 +101,7 @@ export function MapView({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
-  const markerRef = useRef<Marker | null>(null)
+  const markerRefs = useRef<Marker[]>([])
   const clickRef = useRef(onMapClick)
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
@@ -108,6 +125,19 @@ export function MapView({
       attributionControl: { compact: false },
     })
     map.on('load', () => {
+      map.addSource('start-outlines', { type: 'geojson', data: EMPTY_FC })
+      map.addLayer({
+        id: 'start-outline-lines',
+        type: 'line',
+        source: 'start-outlines',
+        layout: { visibility: 'none' },
+        paint: {
+          'line-color': '#f7f8f8',
+          'line-width': 1.75,
+          'line-opacity': 0.42,
+        },
+      })
+
       map.addSource('reachable', { type: 'geojson', data: EMPTY })
       map.addLayer({
         id: 'reachable-fill',
@@ -172,6 +202,20 @@ export function MapView({
     map.setPaintProperty('reachable-line', 'line-color', areaColor)
   }, [areaColor])
 
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const apply = () => {
+      const source = map.getSource('start-outlines') as maplibregl.GeoJSONSource | undefined
+      if (!source || !map.getLayer('start-outline-lines')) return
+      const on = individualAreas.length > 0 && heatmap === null
+      source.setData(on ? multiPolygonsToFeatureCollection(individualAreas) : EMPTY_FC)
+      map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'visible' : 'none')
+    }
+    if (map.getSource('start-outlines')) apply()
+    else map.once('load', apply)
+  }, [individualAreas, heatmap])
+
   // Heatmap data + mode toggle: instant swap between the single reachable area and
   // the banded field. Guard on getSource for the same reason as the boundary effect above.
   useEffect(() => {
@@ -188,6 +232,9 @@ export function MapView({
       map.setLayoutProperty('heatmap-frontier-line', 'visibility', on ? 'visible' : 'none')
       map.setLayoutProperty('reachable-fill', 'visibility', on ? 'none' : 'visible')
       map.setLayoutProperty('reachable-line', 'visibility', on ? 'none' : 'visible')
+      if (map.getLayer('start-outline-lines')) {
+        map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'none' : 'visible')
+      }
     }
     if (map.getSource('heatmap')) apply()
     else map.once('load', apply)
@@ -196,21 +243,32 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    markerRef.current?.remove()
-    markerRef.current = null
-    if (home) {
+    markerRefs.current.forEach((marker) => marker.remove())
+    markerRefs.current = []
+    starts.forEach((start, index) => {
       const el = document.createElement('div')
-      el.className = heatmapOnRef.current ? 'home-marker neutral' : 'home-marker'
-      markerRef.current = new maplibregl.Marker({ element: el })
-        .setLngLat([home.lng, home.lat])
+      const classes = [
+        'home-marker',
+        'start-marker',
+        focusedStartIndex === index ? 'focused' : 'unfocused',
+        heatmapOnRef.current ? 'neutral' : '',
+      ]
+      el.className = classes.filter(Boolean).join(' ')
+      el.textContent = String(index + 1)
+      markerRefs.current.push(
+        new maplibregl.Marker({ element: el })
+        .setLngLat([start.lng, start.lat])
         .addTo(map)
-    }
-  }, [home])
+      )
+    })
+  }, [starts, focusedStartIndex])
 
   // Swap the pin's ring between accent (reach) and neutral (heatmap) live, without
   // recreating the marker, when the mode changes under a fixed home.
   useEffect(() => {
-    markerRef.current?.getElement().classList.toggle('neutral', heatmap !== null)
+    markerRefs.current.forEach((marker) => {
+      marker.getElement().classList.toggle('neutral', heatmap !== null)
+    })
   }, [heatmap])
 
   return <div ref={containerRef} className="map" />
