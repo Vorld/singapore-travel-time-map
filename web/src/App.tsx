@@ -112,18 +112,21 @@ function App() {
     [meta, travelTimes, shownMinutes],
   )
 
-  // Heatmap view: a banded field coloured by travel time, computed once per origin.
-  // Available only once a reachable field exists; toggling never touches reach mode.
-  const canHeatmap = status === 'ready' && !!meta && !!travelTimes
-  const heatmapOn = view === 'heatmap' && canHeatmap
+  // Heatmap view can be requested before data exists; the map layers activate once
+  // the selected origin's reachable field exists. Keep this independent of `status`:
+  // an invalid follow-up tap shows an error notice but should not discard the current
+  // valid pin's heatmap.
+  const heatmapRequested = view === 'heatmap'
+  const heatmapReady = !!meta && !!travelTimes
+  const heatmapActive = heatmapRequested && heatmapReady
   const heatmap = useMemo(
-    () => (heatmapOn && meta && travelTimes ? heatmapBands(meta.grid, travelTimes) : null),
-    [heatmapOn, meta, travelTimes],
+    () => (heatmapActive && meta && travelTimes ? heatmapBands(meta.grid, travelTimes) : null),
+    [heatmapActive, meta, travelTimes],
   )
   const frontier = useMemo(
     // 254 = the whole reachable field (255 marks unreachable cells).
-    () => (heatmapOn && meta && travelTimes ? reachableArea(meta.grid, travelTimes, 254) : null),
-    [heatmapOn, meta, travelTimes],
+    () => (heatmapActive && meta && travelTimes ? reachableArea(meta.grid, travelTimes, 254) : null),
+    [heatmapActive, meta, travelTimes],
   )
 
   // The selected time stop's MRT line colour drives the whole surface:
@@ -161,10 +164,8 @@ function App() {
       <TimeSlider
         minutes={minutes}
         onChange={setMinutes}
-        heatmap={heatmapOn}
+        heatmap={heatmapRequested}
         onToggleHeatmap={() => setView((v) => (v === 'heatmap' ? 'reach' : 'heatmap'))}
-        showToggle={home !== null}
-        canHeatmap={canHeatmap}
       />
     </div>
   )

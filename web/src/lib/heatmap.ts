@@ -1,9 +1,10 @@
-// Heatmap view: colour the whole reachable field by travel time, as fine annular
+// Heatmap view: colour the whole reachable field by travel time, as fine smooth
 // bands (DESIGN-heatmap-multistart.md §2). The ramp anchors ARE the TIME_STOPS
 // (§2.2), so a colour means the same minutes in the slider and on the map. Colours
 // interpolate in OKLab; the legend CSS gradient uses the same space so they match.
 
-import type { Feature, FeatureCollection } from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon as GeoMultiPolygon } from 'geojson'
+import { difference, type MultiPolygon as ClipMultiPolygon } from 'polygon-clipping'
 import { maskToMultiPolygon } from './contour'
 import type { GridDef } from './grid'
 import { TIME_STOPS } from './timeStops'
@@ -11,7 +12,7 @@ import { TIME_STOPS } from './timeStops'
 const BAND_STEP = 5 // minutes per band; fine enough to read as continuous
 const RAMP_MAX = TIME_STOPS[TIME_STOPS.length - 1].minutes // last anchor (90)
 const RAMP_MIN = TIME_STOPS[0].minutes // first anchor (15)
-const REACHABLE_MAX = 254 // 255 = unreachable; everything ≤ 254 is reachable
+const REACHABLE_MAX = 254 // 255 = unreachable; everything <= 254 is reachable
 
 // ---- OKLab colour interpolation -------------------------------------------------
 
@@ -86,37 +87,70 @@ export function rampColor(minutes: number): string {
 
 // ---- Band builder ---------------------------------------------------------------
 
+function cumulativeArea(
+  g: GridDef,
+  travelTimes: Uint8Array,
+  minutes: number,
+): GeoMultiPolygon | null {
+  const mask = new Float64Array(travelTimes.length)
+  let any = false
+  for (let i = 0; i < travelTimes.length; i++) {
+    if (travelTimes[i] <= minutes) {
+      mask[i] = 1
+      any = true
+    }
+  }
+  return any ? maskToMultiPolygon(g, mask, 0.5) : null
+}
+
+function bandHasCells(travelTimes: Uint8Array, lower: number, upper: number): boolean {
+  for (let i = 0; i < travelTimes.length; i++) {
+    const minutes = travelTimes[i]
+    if (minutes > lower && minutes <= upper) return true
+  }
+  return false
+}
+
+function toClipMultiPolygon(geometry: GeoMultiPolygon): ClipMultiPolygon {
+  return geometry.coordinates.map((polygon) =>
+    polygon.map((ring) => ring.map(([lng, lat]) => [lng, lat])),
+  )
+}
+
+function fromClipMultiPolygon(coordinates: ClipMultiPolygon): GeoMultiPolygon {
+  return { type: 'MultiPolygon', coordinates }
+}
+
+function bandGeometry(
+  upper: GeoMultiPolygon,
+  lower: GeoMultiPolygon | null,
+): GeoMultiPolygon | null {
+  if (!lower) return upper
+  const clipped = difference(toClipMultiPolygon(upper), toClipMultiPolygon(lower))
+  return clipped.length > 0 ? fromClipMultiPolygon(clipped) : null
+}
+
 /**
- * Fine annular bands of the reachable field, each a Feature filled with its ramp
- * colour (property `color`). Each cell is painted exactly once: a band's membership
- * mask contours to a ring whose inner edge is a hole, so bands tile without overlap.
- * Computed once per origin (no per-frame work in heatmap view).
+ * Fine smooth bands of the reachable field, each a Feature filled with its ramp
+ * colour (property `color`). Bands are built from cumulative contours: band N is the
+ * smooth region reachable by its upper threshold minus the previous cumulative region.
+ * The actual subtraction is handled by polygon-clipping, so adjacent bands share
+ * contour boundaries without invalid manual hole construction.
  */
 export function heatmapBands(g: GridDef, travelTimes: Uint8Array): FeatureCollection {
-  const n = travelTimes.length
-  const mask = new Float64Array(n)
   const features: Feature[] = []
-
-  // Upper bounds: 5,10,…,90, then a catch-all for anything reachable beyond 90.
   const uppers: number[] = []
   for (let t = BAND_STEP; t <= RAMP_MAX; t += BAND_STEP) uppers.push(t)
   uppers.push(REACHABLE_MAX)
 
   let lower = -1 // so the first band includes the origin cell (time 0)
+  let previous: GeoMultiPolygon | null = null
   for (const upper of uppers) {
-    mask.fill(0)
-    let any = false
-    for (let i = 0; i < n; i++) {
-      const m = travelTimes[i]
-      if (m > lower && m <= upper) {
-        mask[i] = 1
-        any = true
-      }
-    }
-    if (any) {
-      const geometry = maskToMultiPolygon(g, mask, 0.5)
+    const cumulative = cumulativeArea(g, travelTimes, upper)
+    if (cumulative && bandHasCells(travelTimes, lower, upper)) {
+      const geometry = bandGeometry(cumulative, previous)
+      const centre = upper >= REACHABLE_MAX ? RAMP_MAX : (Math.max(lower, 0) + upper) / 2
       if (geometry) {
-        const centre = upper >= REACHABLE_MAX ? RAMP_MAX : (Math.max(lower, 0) + upper) / 2
         features.push({
           type: 'Feature',
           properties: { color: rampColor(centre), minutes: Math.round(centre) },
@@ -124,6 +158,7 @@ export function heatmapBands(g: GridDef, travelTimes: Uint8Array): FeatureCollec
         })
       }
     }
+    previous = cumulative
     lower = upper
   }
 

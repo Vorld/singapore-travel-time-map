@@ -8,10 +8,6 @@ interface Props {
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
   onToggleHeatmap: () => void
-  /** Render the toggle (once a start exists) so it doesn't pop in and out. */
-  showToggle: boolean
-  /** Enable the toggle only once a reachable field is ready to colour. */
-  canHeatmap: boolean
 }
 
 // `in oklab` matches the map bands, which interpolate the same ramp in OKLab.
@@ -24,8 +20,6 @@ export function TimeSlider({
   onChange,
   heatmap,
   onToggleHeatmap,
-  showToggle,
-  canHeatmap,
 }: Props) {
   const index = stopIndex(minutes)
   const progress = index / (TIME_STOPS.length - 1)
@@ -40,30 +34,27 @@ export function TimeSlider({
               {TIME_STOPS[index].minutes} min
             </output>
           )}
-          {showToggle && (
-            <button
-              type="button"
-              className="heatmap-toggle"
-              aria-pressed={heatmap}
-              aria-label="Heatmap"
-              title="Heatmap"
-              disabled={!canHeatmap}
-              onClick={onToggleHeatmap}
+          <button
+            type="button"
+            className="heatmap-toggle"
+            aria-pressed={heatmap}
+            aria-label="Heatmap"
+            title="Heatmap"
+            onClick={onToggleHeatmap}
+          >
+            <svg
+              className="heatmap-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
             >
-              <svg
-                className="heatmap-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 18 18"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle cx="9" cy="9" r="7.25" stroke="currentColor" strokeWidth="1.4" />
-                <circle cx="9" cy="9" r="4.25" stroke="currentColor" strokeWidth="1.4" />
-                <circle cx="9" cy="9" r="1.4" fill="currentColor" />
-              </svg>
-            </button>
-          )}
+              <circle cx="9" cy="9" r="7.25" stroke="currentColor" strokeWidth="1.4" />
+              <circle cx="9" cy="9" r="4.25" stroke="currentColor" strokeWidth="1.4" />
+              <circle cx="9" cy="9" r="1.4" fill="currentColor" />
+            </svg>
+          </button>
         </div>
       </div>
 
