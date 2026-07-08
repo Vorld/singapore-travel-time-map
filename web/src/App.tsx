@@ -9,9 +9,10 @@ import { stopIndex, TIME_STOPS } from './lib/timeStops'
 import { reachableArea } from './lib/contour'
 import { heatmapBands } from './lib/heatmap'
 import { fetchMeta, fetchOrigin, type Meta } from './lib/data'
-import { centroid, snapToValidCell } from './lib/grid'
+import { centroid, isValidCell, snapToValidCell } from './lib/grid'
 import { maxAcrossStarts } from './lib/multistart'
 import { searchPlaces } from './lib/onemap'
+import { parseUrlState, serializeUrlState } from './lib/url'
 
 interface Start {
   lat: number
@@ -34,6 +35,7 @@ function App() {
   const [focusIndex, setFocusIndex] = useState(0)
   const [placingIndex, setPlacingIndex] = useState<number | null>(null)
   const [loadingStartIndex, setLoadingStartIndex] = useState<number | null>(null)
+  const [hydrated, setHydrated] = useState(false)
   const [minutes, setMinutes] = useState(45)
   // The boundary is drawn at shownMinutes, which tweens toward minutes so the
   // reachable area grows/shrinks through the in-between thresholds instead of
@@ -48,12 +50,80 @@ function App() {
   const [view, setView] = useState<'reach' | 'heatmap'>('reach')
 
   useEffect(() => {
-    fetchMeta()
-      .then(setMeta)
-      .catch(() => {
+    let cancelled = false
+
+    async function loadStartForCell(loadedMeta: Meta, cellId: number): Promise<Start> {
+      const totalCells = loadedMeta.grid.rows * loadedMeta.grid.cols
+      if (cellId < 0 || cellId >= totalCells || !isValidCell(loadedMeta.validCells, cellId)) {
+        throw new Error(`invalid start cell ${cellId}`)
+      }
+      return {
+        ...centroid(loadedMeta.grid, cellId),
+        cellId,
+        travelTimes: await fetchOrigin(cellId, totalCells),
+      }
+    }
+
+    async function loadStartForPoint(
+      loadedMeta: Meta,
+      point: { lat: number; lng: number },
+    ): Promise<Start> {
+      const cellId = snapToValidCell(loadedMeta.grid, loadedMeta.validCells, point.lat, point.lng)
+      if (cellId === null) throw new Error('point cannot be snapped to a valid cell')
+      return loadStartForCell(loadedMeta, cellId)
+    }
+
+    async function loadInitialState() {
+      try {
+        const loadedMeta = await fetchMeta()
+        if (cancelled) return
+        setMeta(loadedMeta)
+
+        const initial = parseUrlState(window.location.search)
+        if (!initial) {
+          setHydrated(true)
+          return
+        }
+
+        setMinutes(initial.minutes)
+        setShownMinutes(0)
+        shownRef.current = 0
+        setView(initial.view)
+        setStatus('loading')
+
+        try {
+          const hydratedStarts =
+            initial.cellIds.length > 0
+              ? await Promise.all(
+                  initial.cellIds.map((cellId) => loadStartForCell(loadedMeta, cellId)),
+                )
+              : initial.point
+                ? [await loadStartForPoint(loadedMeta, initial.point)]
+                : []
+          if (cancelled) return
+          setStarts(hydratedStarts)
+          setFocusIndex(0)
+          setStatus(hydratedStarts.length === 0 ? 'idle' : 'ready')
+          setView(hydratedStarts.length >= 2 ? 'reach' : initial.view)
+        } catch {
+          if (cancelled) return
+          setStatus('error')
+          setError(CANNOT_CALCULATE)
+        } finally {
+          if (!cancelled) setHydrated(true)
+        }
+      } catch {
+        if (cancelled) return
         setStatus('error')
         setError(NO_DATA)
-      })
+        setHydrated(true)
+      }
+    }
+
+    loadInitialState()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Every way of choosing a point — search result, map tap, geolocation —
@@ -242,6 +312,15 @@ function App() {
   // The selected time stop's MRT line colour drives the whole surface:
   // slider, value pill, reachable area, home marker.
   const line = TIME_STOPS[stopIndex(minutes)]
+  useEffect(() => {
+    if (!hydrated) return
+    const query = serializeUrlState(starts, minutes, view)
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(null, '', next)
+    }
+  }, [hydrated, starts, minutes, view])
+
   const placingNotice =
     placingIndex !== null && status !== 'loading' && status !== 'error'
       ? `Tap the map to place start ${placingIndex + 1}.`
