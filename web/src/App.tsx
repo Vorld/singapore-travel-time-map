@@ -312,7 +312,7 @@ function App() {
 
   const placingNotice =
     placingIndex !== null && status !== 'loading' && status !== 'error'
-      ? `Tap the map to pin start ${placingIndex + 1}.`
+      ? 'Tap the map to pin another start.'
       : ''
   const noSharedArea =
     starts.length >= 2 &&
@@ -339,10 +339,10 @@ function App() {
         {status === 'idle' && starts.length === 0 && <EmptyState />}
         {status === 'loading' && (
           <div className="notice plate" role="status">
-            {/* The first start (the circle) is just "your pin" — only a genuine
-                2nd/3rd/4th earns a numbered notice. */}
+            {/* No numbers: the UI identifies starts by shape, so a later start is
+                just "the new start", not "start 3". */}
             {loadingStartIndex !== null && loadingStartIndex > 0
-              ? `Mapping start ${loadingStartIndex + 1}…`
+              ? 'Mapping the new start…'
               : 'Mapping where you can get to…'}
             <span className="loading-dots" aria-hidden="true">
               <span />
@@ -354,7 +354,17 @@ function App() {
         {status === 'error' && <ErrorState message={error} />}
         {placingNotice && (
           <div className="notice plate" role="status">
-            {placingNotice}
+            {placingIndex === 1 ? (
+              <>
+                <strong>Find common ground</strong>
+                <p>
+                  Pin where a friend is starting from. The map shades only what you can both reach
+                  within the selected time — handy for finding somewhere to meet. You can add up to 4 pins.
+                </p>
+              </>
+            ) : (
+              placingNotice
+            )}
           </div>
         )}
         {noSharedArea && (
