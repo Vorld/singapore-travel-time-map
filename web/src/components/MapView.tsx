@@ -63,6 +63,20 @@ const REACHABLE_FILL_OPACITY = 0.16
 const HEATMAP_FILL_OPACITY = 0.5
 const HEATMAP_FRONTIER_OPACITY = 0.5
 
+function syncMarkerClasses(
+  markers: readonly Marker[],
+  focusedStartIndex: number | null,
+  heatmapOn: boolean,
+) {
+  markers.forEach((marker, index) => {
+    const el = marker.getElement()
+    const focused = focusedStartIndex === index
+    el.classList.toggle('focused', focused)
+    el.classList.toggle('unfocused', !focused)
+    el.classList.toggle('neutral', heatmapOn)
+  })
+}
+
 interface Props {
   starts: readonly { lat: number; lng: number }[]
   focusedStartIndex: number | null
@@ -92,6 +106,8 @@ export function MapView({
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
   colorRef.current = areaColor
+  const focusedStartIndexRef = useRef(focusedStartIndex)
+  focusedStartIndexRef.current = focusedStartIndex
   // In heatmap view the pin wears a neutral ring (matching the plate) instead of an
   // accent colour that no longer maps to one selected travel-time area.
   const heatmapOnRef = useRef(heatmap !== null)
@@ -203,12 +219,7 @@ export function MapView({
     markerRefs.current = []
     starts.forEach((start, index) => {
       const el = document.createElement('div')
-      const classes = [
-        'start-marker',
-        focusedStartIndex === index ? 'focused' : 'unfocused',
-        heatmapOnRef.current ? 'neutral' : '',
-      ]
-      el.className = classes.filter(Boolean).join(' ')
+      el.className = 'start-marker'
       el.innerHTML = startMarkerSvg(index)
       markerRefs.current.push(
         new maplibregl.Marker({ element: el })
@@ -216,15 +227,14 @@ export function MapView({
         .addTo(map)
       )
     })
-  }, [starts, focusedStartIndex])
+    syncMarkerClasses(markerRefs.current, focusedStartIndexRef.current, heatmapOnRef.current)
+  }, [starts])
 
-  // Swap the pin's ring between accent (reach) and neutral (heatmap) live, without
-  // recreating the marker, when the mode changes under a fixed home.
+  // Focus and heatmap mode only affect marker styling. Keep the marker DOM nodes
+  // mounted so focus changes do not replay the entrance animation.
   useEffect(() => {
-    markerRefs.current.forEach((marker) => {
-      marker.getElement().classList.toggle('neutral', heatmap !== null)
-    })
-  }, [heatmap])
+    syncMarkerClasses(markerRefs.current, focusedStartIndex, heatmap !== null)
+  }, [focusedStartIndex, heatmap])
 
   return <div ref={containerRef} className="map" />
 }
