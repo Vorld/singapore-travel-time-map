@@ -1,10 +1,11 @@
 export function EmptyState() {
   return (
     <div className="notice plate">
-      <strong>See how far you can go</strong>
+      <strong>How far can you go?</strong>
       <p>
-        Search for where you stay, tap the map, or use your location — we&apos;ll show every
-        place you can reach on public transport.
+        This map shades everywhere you can reach with Singapore public transport within the time you
+        choose. Tap the map or set a starting point above, then use the slider to pick between 15 to
+        90 minutes.
       </p>
     </div>
   )

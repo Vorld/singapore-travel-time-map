@@ -7,6 +7,7 @@ import maplibregl, {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { FeatureCollection, MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
+import { startMarkerSvg } from '../lib/startShapes'
 
 const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
   103.596,
@@ -63,7 +64,8 @@ const HEATMAP_FILL_OPACITY = 0.5
 const HEATMAP_FRONTIER_OPACITY = 0.5
 
 interface Props {
-  home: { lat: number; lng: number } | null
+  starts: readonly { lat: number; lng: number }[]
+  focusedStartIndex: number | null
   boundary: MultiPolygon | null
   /** MRT line colour for the reachable area (follows the time slider). */
   areaColor: string
@@ -75,7 +77,8 @@ interface Props {
 }
 
 export function MapView({
-  home,
+  starts,
+  focusedStartIndex,
   boundary,
   areaColor,
   heatmap,
@@ -84,7 +87,7 @@ export function MapView({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
-  const markerRef = useRef<Marker | null>(null)
+  const markerRefs = useRef<Marker[]>([])
   const clickRef = useRef(onMapClick)
   clickRef.current = onMapClick
   const colorRef = useRef(areaColor)
@@ -196,21 +199,31 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    markerRef.current?.remove()
-    markerRef.current = null
-    if (home) {
+    markerRefs.current.forEach((marker) => marker.remove())
+    markerRefs.current = []
+    starts.forEach((start, index) => {
       const el = document.createElement('div')
-      el.className = heatmapOnRef.current ? 'home-marker neutral' : 'home-marker'
-      markerRef.current = new maplibregl.Marker({ element: el })
-        .setLngLat([home.lng, home.lat])
+      const classes = [
+        'start-marker',
+        focusedStartIndex === index ? 'focused' : 'unfocused',
+        heatmapOnRef.current ? 'neutral' : '',
+      ]
+      el.className = classes.filter(Boolean).join(' ')
+      el.innerHTML = startMarkerSvg(index)
+      markerRefs.current.push(
+        new maplibregl.Marker({ element: el })
+        .setLngLat([start.lng, start.lat])
         .addTo(map)
-    }
-  }, [home])
+      )
+    })
+  }, [starts, focusedStartIndex])
 
   // Swap the pin's ring between accent (reach) and neutral (heatmap) live, without
   // recreating the marker, when the mode changes under a fixed home.
   useEffect(() => {
-    markerRef.current?.getElement().classList.toggle('neutral', heatmap !== null)
+    markerRefs.current.forEach((marker) => {
+      marker.getElement().classList.toggle('neutral', heatmap !== null)
+    })
   }, [heatmap])
 
   return <div ref={containerRef} className="map" />
