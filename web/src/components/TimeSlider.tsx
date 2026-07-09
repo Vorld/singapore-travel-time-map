@@ -7,6 +7,8 @@ interface Props {
   onChange: (minutes: number) => void
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
+  /** Heatmap bands one origin, so the toggle is disabled once there are 2+ starts. */
+  heatmapDisabled: boolean
   onToggleHeatmap: () => void
 }
 
@@ -19,6 +21,7 @@ export function TimeSlider({
   minutes,
   onChange,
   heatmap,
+  heatmapDisabled,
   onToggleHeatmap,
 }: Props) {
   const index = stopIndex(minutes)
@@ -32,8 +35,9 @@ export function TimeSlider({
             type="button"
             className="heatmap-toggle"
             aria-pressed={heatmap}
-            aria-label="Heatmap"
-            title="Heatmap"
+            aria-label={heatmapDisabled ? 'Heatmap, needs a single pin' : 'Heatmap'}
+            title={heatmapDisabled ? 'Heatmap needs a single pin' : 'Heatmap'}
+            disabled={heatmapDisabled}
             onClick={onToggleHeatmap}
           >
             <svg

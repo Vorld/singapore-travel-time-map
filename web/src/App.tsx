@@ -385,6 +385,7 @@ function App() {
         minutes={minutes}
         onChange={setMinutes}
         heatmap={heatmapRequested}
+        heatmapDisabled={starts.length >= 2}
         onToggleHeatmap={() => setView((v) => (v === 'heatmap' ? 'reach' : 'heatmap'))}
       />
     </div>
