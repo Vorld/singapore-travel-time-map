@@ -690,7 +690,6 @@ body {
   width: 1.75rem;
   height: 1.75rem;
   cursor: default;
-  animation: marker-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .start-shape {
@@ -698,6 +697,9 @@ body {
   height: 100%;
   display: block;
   overflow: visible;
+  /* MapLibre positions the outer marker with transform; animate only the inner SVG. */
+  transform-origin: center;
+  animation: marker-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
@@ -746,7 +748,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .notice,
-  .start-marker {
+  .start-shape {
     animation: none;
   }
   .loading-dots span {
