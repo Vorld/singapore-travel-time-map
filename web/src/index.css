@@ -72,6 +72,8 @@ body {
 .app {
   position: fixed;
   inset: 0;
+  --slider-width: min(92vw, 24rem);
+  --slider-bottom: 1.5rem;
 }
 
 /* height (not inset): maplibre-gl.css forces position:relative on the
@@ -286,10 +288,10 @@ body {
 .time-slider {
   position: absolute;
   z-index: var(--z-chrome);
-  bottom: 1.5rem;
+  bottom: var(--slider-bottom);
   left: 50%;
   transform: translateX(-50%);
-  width: min(92vw, 24rem);
+  width: var(--slider-width);
   padding: 0.875rem 1.125rem 0.625rem;
 }
 
@@ -519,19 +521,23 @@ body {
 .starts-rail {
   position: absolute;
   z-index: var(--z-chrome);
-  left: max(1rem, env(safe-area-inset-left));
-  top: clamp(6rem, 50vh, calc(100vh - 8rem));
-  transform: translateY(-50%);
-  padding: 0.25rem;
-  max-height: min(60vh, calc(100vh - 14rem));
+  left: 50%;
+  bottom: calc(var(--slider-bottom) + 8.25rem);
+  transform: translateX(-50%);
+  width: var(--slider-width);
+  padding: 0;
   overflow: visible;
+  pointer-events: none;
 }
 
 .starts-list {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
   gap: 0.25rem;
+  width: fit-content;
+  padding: 0.25rem;
+  pointer-events: auto;
 }
 
 .start-pill {
@@ -611,8 +617,8 @@ body {
 
 .start-remove {
   position: absolute;
-  left: calc(100% + 0.375rem);
-  top: 0;
+  left: 0;
+  top: calc(-100% - 0.375rem);
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;

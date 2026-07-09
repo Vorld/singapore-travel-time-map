@@ -43,8 +43,8 @@ export function StartsRail({
   }
 
   return (
-    <nav className="starts-rail plate" aria-label="Starts">
-      <div className="starts-list" role="list">
+    <nav className="starts-rail" aria-label="Starts">
+      <div className="starts-list plate" role="list">
         {Array.from({ length: count }, (_, index) => {
           const selected = focusedIndex === index && placingIndex === null
           const solo = count === 1
