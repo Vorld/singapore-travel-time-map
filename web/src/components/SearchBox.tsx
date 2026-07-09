@@ -67,8 +67,8 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
             type="search"
             className="plate"
             autoComplete="off"
-            placeholder="Where do you stay?"
-            aria-label="Where do you stay? Search by address or postal code"
+            placeholder="Search an address or postal code"
+            aria-label="Search an address or postal code"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => results.length > 0 && setOpen(true)}

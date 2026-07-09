@@ -24,10 +24,9 @@ interface Start {
 type Status = 'idle' | 'loading' | 'ready' | 'error'
 
 const MAX_STARTS = 4
-const CANNOT_CALCULATE =
-  'We could not calculate a reachable area for this location. Try another point in Singapore.'
-const NO_DATA = 'Could not load map data. Try again later.'
-const NO_LOCATION = 'We could not get your location. Search or tap the map instead.'
+const CANNOT_CALCULATE = "We couldn't map that spot. Try a point on land in Singapore."
+const NO_DATA = "We couldn't load the map just now. Check your connection and try again."
+const NO_LOCATION = "We couldn't find your location. Search an address or tap the map instead."
 
 function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
@@ -323,7 +322,7 @@ function App() {
 
   const placingNotice =
     placingIndex !== null && status !== 'loading' && status !== 'error'
-      ? `Tap the map to place start ${placingIndex + 1}.`
+      ? `Tap the map to pin start ${placingIndex + 1}.`
       : ''
   const noSharedArea =
     starts.length >= 2 &&
@@ -352,8 +351,8 @@ function App() {
         {status === 'loading' && (
           <div className="notice plate" role="status">
             {loadingStartIndex === null
-              ? 'Working out your reachable area'
-              : `Working out start ${loadingStartIndex + 1}`}
+              ? 'Mapping where you can get to…'
+              : `Mapping start ${loadingStartIndex + 1}…`}
             <span className="loading-dots" aria-hidden="true">
               <span />
               <span />
@@ -369,7 +368,7 @@ function App() {
         )}
         {noSharedArea && (
           <div className="notice plate" role="status">
-            No shared area yet. Try a longer travel time.
+            {`Nowhere is within ${minutes} min of every start. Try a longer travel time.`}
           </div>
         )}
       </div>
