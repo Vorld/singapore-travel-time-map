@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 const MAX_STARTS = 4
 
 interface Props {
@@ -17,8 +19,28 @@ export function StartsRail({
   onAdd,
   onRemove,
 }: Props) {
+  const [removeOpenIndex, setRemoveOpenIndex] = useState<number | null>(null)
+
+  useEffect(() => {
+    setRemoveOpenIndex(null)
+  }, [count, focusedIndex, placingIndex])
+
   if (count === 0) return null
   const showAdd = count < MAX_STARTS
+
+  function selectStart(index: number, selected: boolean) {
+    if (selected) {
+      setRemoveOpenIndex((current) => (current === index ? null : index))
+      return
+    }
+    setRemoveOpenIndex(null)
+    onFocus(index)
+  }
+
+  function removeStart(index: number) {
+    setRemoveOpenIndex(null)
+    onRemove(index)
+  }
 
   return (
     <nav className="starts-rail plate" aria-label="Starts">
@@ -32,6 +54,7 @@ export function StartsRail({
               className={[
                 'start-pill',
                 selected ? 'selected' : '',
+                removeOpenIndex === index ? 'remove-open' : '',
                 solo ? 'solo' : '',
               ]
                 .filter(Boolean)
@@ -43,16 +66,17 @@ export function StartsRail({
                 className="start-pill-main"
                 aria-label={selected ? `Start ${index + 1}, selected` : `Start ${index + 1}`}
                 aria-current={selected ? 'true' : undefined}
-                onClick={() => onFocus(index)}
+                aria-expanded={selected ? removeOpenIndex === index : undefined}
+                onClick={() => selectStart(index, selected)}
               >
                 {solo ? <span className="start-solo-dot" aria-hidden="true" /> : index + 1}
               </button>
-              {selected && (
+              {selected && removeOpenIndex === index && (
                 <button
                   type="button"
                   className="start-remove"
                   aria-label={`Remove start ${index + 1}`}
-                  onClick={() => onRemove(index)}
+                  onClick={() => removeStart(index)}
                 />
               )}
             </div>

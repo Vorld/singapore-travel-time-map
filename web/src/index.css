@@ -524,7 +524,7 @@ body {
   transform: translateY(-50%);
   padding: 0.25rem;
   max-height: min(60vh, calc(100vh - 14rem));
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .starts-list {
@@ -538,16 +538,14 @@ body {
   position: relative;
   width: 2.75rem;
   height: 2.75rem;
-  display: flex;
   border: 1px solid transparent;
   border-radius: calc(var(--radius) - 0.125rem);
-  overflow: hidden;
+  overflow: visible;
   transition: background-color 150ms ease-out, border-color 150ms ease-out,
     box-shadow 150ms ease-out;
 }
 
 .start-pill.selected {
-  width: 5.5rem;
   border-color: var(--accent);
   background: var(--surface-raise);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -583,7 +581,7 @@ body {
 }
 
 .start-pill.selected .start-pill-main {
-  border-radius: 0;
+  border-radius: calc(var(--radius) - 0.125rem);
   background: transparent;
 }
 
@@ -612,16 +610,18 @@ body {
 }
 
 .start-remove {
-  position: relative;
+  position: absolute;
+  left: calc(100% + 0.375rem);
+  top: 0;
   width: 2.75rem;
-  height: 100%;
+  height: 2.75rem;
   padding: 0;
   display: grid;
   place-items: center;
-  border: none;
-  border-left: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   color: var(--text);
   cursor: pointer;
   transition: background-color 150ms ease-out;
@@ -636,6 +636,7 @@ body {
 }
 
 .start-remove:hover {
+  border-color: var(--mrt-nsl);
   background: var(--mrt-nsl);
 }
 
