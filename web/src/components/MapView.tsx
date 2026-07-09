@@ -5,7 +5,7 @@ import maplibregl, {
   type StyleSpecification,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { Feature, FeatureCollection, MultiPolygon } from 'geojson'
+import type { FeatureCollection, MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
 import { startMarkerSvg } from '../lib/startShapes'
 
@@ -63,24 +63,10 @@ const REACHABLE_FILL_OPACITY = 0.16
 const HEATMAP_FILL_OPACITY = 0.5
 const HEATMAP_FRONTIER_OPACITY = 0.5
 
-function multiPolygonsToFeatureCollection(polygons: readonly MultiPolygon[]): FeatureCollection {
-  return {
-    type: 'FeatureCollection',
-    features: polygons.map(
-      (geometry, index): Feature => ({
-        type: 'Feature',
-        properties: { start: index + 1 },
-        geometry,
-      }),
-    ),
-  }
-}
-
 interface Props {
   starts: readonly { lat: number; lng: number }[]
   focusedStartIndex: number | null
   boundary: MultiPolygon | null
-  individualAreas: MultiPolygon[]
   /** MRT line colour for the reachable area (follows the time slider). */
   areaColor: string
   /** When non-null, the heatmap view is active: banded field replaces the single area. */
@@ -94,7 +80,6 @@ export function MapView({
   starts,
   focusedStartIndex,
   boundary,
-  individualAreas,
   areaColor,
   heatmap,
   frontier,
@@ -126,30 +111,6 @@ export function MapView({
       attributionControl: { compact: false },
     })
     map.on('load', () => {
-      map.addSource('start-outlines', { type: 'geojson', data: EMPTY_FC })
-      map.addLayer({
-        id: 'start-outline-halo',
-        type: 'line',
-        source: 'start-outlines',
-        layout: { visibility: 'none' },
-        paint: {
-          'line-color': '#f7f8f8',
-          'line-width': 4.5,
-          'line-opacity': 0.72,
-        },
-      })
-      map.addLayer({
-        id: 'start-outline-lines',
-        type: 'line',
-        source: 'start-outlines',
-        layout: { visibility: 'none' },
-        paint: {
-          'line-color': '#101113',
-          'line-width': 1.75,
-          'line-opacity': 0.55,
-        },
-      })
-
       map.addSource('reachable', { type: 'geojson', data: EMPTY })
       map.addLayer({
         id: 'reachable-fill',
@@ -214,21 +175,6 @@ export function MapView({
     map.setPaintProperty('reachable-line', 'line-color', areaColor)
   }, [areaColor])
 
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    const apply = () => {
-      const source = map.getSource('start-outlines') as maplibregl.GeoJSONSource | undefined
-      if (!source || !map.getLayer('start-outline-halo') || !map.getLayer('start-outline-lines')) return
-      const on = individualAreas.length > 0 && heatmap === null
-      source.setData(on ? multiPolygonsToFeatureCollection(individualAreas) : EMPTY_FC)
-      map.setLayoutProperty('start-outline-halo', 'visibility', on ? 'visible' : 'none')
-      map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'visible' : 'none')
-    }
-    if (map.getSource('start-outlines')) apply()
-    else map.once('load', apply)
-  }, [individualAreas, heatmap])
-
   // Heatmap data + mode toggle: instant swap between the single reachable area and
   // the banded field. Guard on getSource for the same reason as the boundary effect above.
   useEffect(() => {
@@ -245,12 +191,6 @@ export function MapView({
       map.setLayoutProperty('heatmap-frontier-line', 'visibility', on ? 'visible' : 'none')
       map.setLayoutProperty('reachable-fill', 'visibility', on ? 'none' : 'visible')
       map.setLayoutProperty('reachable-line', 'visibility', on ? 'none' : 'visible')
-      if (map.getLayer('start-outline-halo')) {
-        map.setLayoutProperty('start-outline-halo', 'visibility', on ? 'none' : 'visible')
-      }
-      if (map.getLayer('start-outline-lines')) {
-        map.setLayoutProperty('start-outline-lines', 'visibility', on ? 'none' : 'visible')
-      }
     }
     if (map.getSource('heatmap')) apply()
     else map.once('load', apply)

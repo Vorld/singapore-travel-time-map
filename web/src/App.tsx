@@ -276,16 +276,6 @@ function App() {
     [meta, activeTravelTimes, minutes],
   )
 
-  const individualAreas = useMemo(
-    () =>
-      meta && starts.length >= 2
-        ? starts
-            .map((start) => reachableArea(meta.grid, start.travelTimes, shownMinutes))
-            .filter((area): area is NonNullable<typeof area> => area !== null)
-        : [],
-    [meta, starts, shownMinutes],
-  )
-
   // Heatmap view can be requested before data exists; the map layers activate once
   // the selected origin's reachable field exists. Keep this independent of `status`:
   // an invalid follow-up tap shows an error notice but should not discard the current
@@ -339,7 +329,6 @@ function App() {
         starts={starts}
         focusedStartIndex={focusIndex < starts.length ? focusIndex : null}
         boundary={boundary}
-        individualAreas={individualAreas}
         areaColor={line.color}
         heatmap={heatmap}
         frontier={frontier}
