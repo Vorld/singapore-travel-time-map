@@ -10,23 +10,40 @@ interface Props {
 export function SearchBox({ search, onSelect, onLocate }: Props) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Place[]>([])
+  const [resultsQuery, setResultsQuery] = useState('')
   const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
+  const activeRef = useRef(false)
+  const searchRunRef = useRef(0)
 
   useEffect(() => {
     const q = query.trim()
+    const runId = ++searchRunRef.current
+    setOpen(false)
+
     if (q.length < 3) {
       setResults([])
+      setResultsQuery('')
       return
     }
+
+    setResults([])
+    setResultsQuery('')
     const controller = new AbortController()
     const timer = setTimeout(() => {
       search(q, controller.signal)
         .then((places) => {
+          if (controller.signal.aborted || searchRunRef.current !== runId) return
           setResults(places)
-          setOpen(true)
+          setResultsQuery(q)
+          setOpen(activeRef.current && places.length > 0)
         })
-        .catch(() => {}) // aborted or offline: keep whatever is shown
+        .catch(() => {
+          if (controller.signal.aborted || searchRunRef.current !== runId) return
+          setResults([])
+          setResultsQuery('')
+          setOpen(false)
+        })
     }, 300)
     return () => {
       clearTimeout(timer)
@@ -36,17 +53,36 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
 
   useEffect(() => {
     const close = (e: PointerEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!boxRef.current?.contains(e.target as Node)) {
+        activeRef.current = false
+        setOpen(false)
+      }
     }
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [])
 
-  function pick(place: Place) {
-    setQuery(place.name)
+  function clearSearch() {
+    activeRef.current = false
+    setQuery('')
+    setResults([])
+    setResultsQuery('')
     setOpen(false)
+  }
+
+  function pick(place: Place) {
+    clearSearch()
     onSelect(place.lat, place.lng)
   }
+
+  function locate() {
+    clearSearch()
+    onLocate()
+  }
+
+  const normalizedQuery = query.trim()
+  const hasCurrentResults = resultsQuery === normalizedQuery && results.length > 0
+  const showResults = open && hasCurrentResults
 
   return (
     <div className="searchbox" ref={boxRef}>
@@ -70,14 +106,31 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
             placeholder="Search an address or postal code"
             aria-label="Search an address or postal code"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => results.length > 0 && setOpen(true)}
+            onChange={(e) => {
+              activeRef.current = true
+              setQuery(e.target.value)
+            }}
+            onFocus={() => {
+              activeRef.current = true
+              if (hasCurrentResults) setOpen(true)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                clearSearch()
+                return
+              }
+              if (e.key === 'Enter' && hasCurrentResults) {
+                e.preventDefault()
+                pick(results[0])
+              }
+            }}
           />
         </div>
         <button
           type="button"
           className="locate plate"
-          onClick={onLocate}
+          onClick={locate}
           aria-label="Use my location"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -92,7 +145,7 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
           </svg>
         </button>
       </div>
-      {open && results.length > 0 && (
+      {showResults && (
         <ul className="search-results plate">
           {results.map((place) => (
             <li key={`${place.lat},${place.lng}`}>
