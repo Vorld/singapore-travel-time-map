@@ -7,6 +7,7 @@ import maplibregl, {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson'
 import { useEffect, useRef } from 'react'
+import { startMarkerSvg } from '../lib/startShapes'
 
 const ONEMAP_TILE_BOUNDS: [number, number, number, number] = [
   103.596,
@@ -260,18 +261,15 @@ export function MapView({
     if (!map) return
     markerRefs.current.forEach((marker) => marker.remove())
     markerRefs.current = []
-    const showNumbers = starts.length > 1
     starts.forEach((start, index) => {
       const el = document.createElement('div')
       const classes = [
-        'home-marker',
         'start-marker',
-        showNumbers ? '' : 'solo',
         focusedStartIndex === index ? 'focused' : 'unfocused',
         heatmapOnRef.current ? 'neutral' : '',
       ]
       el.className = classes.filter(Boolean).join(' ')
-      el.textContent = showNumbers ? String(index + 1) : ''
+      el.innerHTML = startMarkerSvg(index)
       markerRefs.current.push(
         new maplibregl.Marker({ element: el })
         .setLngLat([start.lng, start.lat])

@@ -566,10 +566,9 @@ body {
     box-shadow 150ms ease-out;
 }
 
+/* Focus lives in the shape's colour; the chip just lifts onto a raised tile. */
 .start-pill.selected {
-  border-color: var(--accent);
   background: var(--surface-raise);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .start-pill-main,
@@ -610,12 +609,30 @@ body {
   background: rgb(255 255 255 / 0.06);
 }
 
-.start-solo-dot {
-  width: 0.8125rem;
-  height: 0.8125rem;
-  border-radius: 50%;
-  background: #fff;
-  border: 3px solid var(--accent);
+.start-glyph {
+  width: 1.625rem;
+  height: 1.625rem;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Unselected chips are just the plain shape: a neutral silhouette, no keyline or
+   ring (the keyline only earns its keep against the light basemap). */
+.start-glyph .start-shape-keyline {
+  display: none;
+}
+
+.start-glyph .start-shape-body {
+  fill: var(--text-soft);
+  stroke: transparent;
+}
+
+/* The focused chip lights up as its actual map pin: white body, accent ring. */
+.start-pill.selected .start-glyph .start-shape-body {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 3.5;
 }
 
 .start-add {
@@ -661,53 +678,53 @@ body {
   background: var(--mrt-nsl);
 }
 
-/* ---- Home marker: station roundel ---- */
-
-.home-marker {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  border: 5px solid var(--accent);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
-  display: grid;
-  place-items: center;
-  color: var(--surface);
-  font-family: var(--font-signage);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  animation: marker-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
-  /* matches MapLibre's 300ms paint transition on the reachable area */
-  transition: border-color 300ms ease-out, transform 150ms ease-out;
-}
+/* ---- Map markers: shape pins ---- */
 
 .start-marker {
-  width: 1.625rem;
-  height: 1.625rem;
-  border-width: 4px;
+  width: 1.75rem;
+  height: 1.75rem;
+  cursor: default;
+  animation: marker-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.start-marker.focused {
-  border-color: var(--accent);
-  transform: scale(1.08);
+.start-shape {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
-.start-marker.unfocused {
-  border-color: var(--hairline);
+/* Neutral dark keyline traces the outer edge so the pin stays legible on the
+   light basemap whatever colour the ring is. */
+.start-shape-keyline {
+  fill: none;
+  stroke: rgb(16 17 19 / 0.55);
+  stroke-width: 5.5;
+  stroke-linejoin: round;
 }
 
-.start-marker.solo {
-  width: 22px;
-  height: 22px;
-  border-width: 5px;
-  border-color: var(--accent);
+/* White body with the ring on the outside: a neutral slate when unfocused, the
+   live accent when this is the focused start. */
+.start-shape-body {
+  fill: #fff;
+  stroke: #5c626b;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  /* matches MapLibre's 300ms paint transition on the reachable area */
+  transition: stroke 300ms ease-out;
 }
 
-/* Heatmap view: neutral ring matching the dark card, not a stale accent colour. */
-.home-marker.neutral {
-  border-color: var(--surface);
+.start-marker.focused .start-shape-body {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+/* Heatmap view: the lone pin stays neutral, since the accent no longer maps to a
+   single reachable area. */
+.start-marker.neutral.focused .start-shape-body {
+  stroke: #5c626b;
+  stroke-width: 3;
 }
 
 @keyframes marker-in {
@@ -723,7 +740,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .notice,
-  .home-marker {
+  .start-marker {
     animation: none;
   }
   .loading-dots span {
@@ -738,7 +755,7 @@ body {
   .start-pill-main,
   .start-add,
   .start-remove,
-  .home-marker {
+  .start-marker {
     transition: none;
   }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-
-const MAX_STARTS = 4
+import { MAX_STARTS, startShapePath } from '../lib/startShapes'
 
 interface Props {
   count: number
@@ -47,7 +46,6 @@ export function StartsRail({
       <div className="starts-list plate" role="list">
         {Array.from({ length: count }, (_, index) => {
           const selected = focusedIndex === index && placingIndex === null
-          const solo = count === 1
           return (
             <div
               key={index}
@@ -55,7 +53,6 @@ export function StartsRail({
                 'start-pill',
                 selected ? 'selected' : '',
                 removeOpenIndex === index ? 'remove-open' : '',
-                solo ? 'solo' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -69,7 +66,10 @@ export function StartsRail({
                 aria-expanded={selected ? removeOpenIndex === index : undefined}
                 onClick={() => selectStart(index, selected)}
               >
-                {solo ? <span className="start-solo-dot" aria-hidden="true" /> : index + 1}
+                <svg className="start-glyph" viewBox="0 0 24 24" aria-hidden="true">
+                  <path className="start-shape-keyline" d={startShapePath(index)} />
+                  <path className="start-shape-body" d={startShapePath(index)} />
+                </svg>
               </button>
               {selected && removeOpenIndex === index && (
                 <button

@@ -350,9 +350,11 @@ function App() {
         {status === 'idle' && starts.length === 0 && <EmptyState />}
         {status === 'loading' && (
           <div className="notice plate" role="status">
-            {loadingStartIndex === null
-              ? 'Mapping where you can get to…'
-              : `Mapping start ${loadingStartIndex + 1}…`}
+            {/* The first start (the circle) is just "your pin" — only a genuine
+                2nd/3rd/4th earns a numbered notice. */}
+            {loadingStartIndex !== null && loadingStartIndex > 0
+              ? `Mapping start ${loadingStartIndex + 1}…`
+              : 'Mapping where you can get to…'}
             <span className="loading-dots" aria-hidden="true">
               <span />
               <span />
