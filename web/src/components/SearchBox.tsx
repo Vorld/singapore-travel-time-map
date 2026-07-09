@@ -51,16 +51,29 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
   return (
     <div className="searchbox" ref={boxRef}>
       <div className="searchbox-row">
-        <input
-          type="search"
-          className="plate"
-          autoComplete="off"
-          placeholder="Where do you stay?"
-          aria-label="Where do you stay? Search by address or postal code"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setOpen(true)}
-        />
+        <div className="search-field">
+          <svg
+            className="search-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 18 18"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="5.25" stroke="currentColor" strokeWidth="1.5" />
+            <path d="m12 12 3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            className="plate"
+            autoComplete="off"
+            placeholder="Where do you stay?"
+            aria-label="Where do you stay? Search by address or postal code"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => results.length > 0 && setOpen(true)}
+          />
+        </div>
         <button
           type="button"
           className="locate plate"

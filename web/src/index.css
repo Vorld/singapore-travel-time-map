@@ -116,10 +116,25 @@ body {
   gap: 0.5rem;
 }
 
+.search-field {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+
+.search-icon {
+  position: absolute;
+  left: 0.875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
 .searchbox-row input {
   flex: 1;
   min-height: 3rem;
-  padding: 0.625rem 1rem;
+  padding: 0.625rem 1rem 0.625rem 2.75rem;
   font-size: 1rem;
   appearance: none;
   -webkit-appearance: none;
