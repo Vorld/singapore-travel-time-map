@@ -14,6 +14,12 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+  /* Stroudley's native ascent (~112%) leaves too much room above the glyphs, so
+     text rides high in its line box everywhere. Bias the baseline down app-wide;
+     descent stays above the real descender depth (~22%) so nothing clips. */
+  ascent-override: 110%;
+  descent-override: 22%;
+  line-gap-override: 0%;
 }
 
 :root {
