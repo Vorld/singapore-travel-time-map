@@ -293,6 +293,19 @@ body {
   }
 }
 
+/* Fills the map layer while the MapLibre chunk streams in, so the bare
+   surface reads as loading rather than broken. */
+.map-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-soft);
+  font-family: var(--font-signage);
+  font-weight: 500;
+}
+
 @keyframes notice-in {
   from {
     opacity: 0;
