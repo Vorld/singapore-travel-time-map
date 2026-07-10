@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://traveltime.venugopal.net/sitemap.xml
