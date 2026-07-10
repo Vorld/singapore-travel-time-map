@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { EmptyState } from './components/EmptyState'
 import { ErrorState } from './components/ErrorState'
-import { MapView } from './components/MapView'
 import { SearchBox } from './components/SearchBox'
 import { StartsRail } from './components/StartsRail'
 import { TimeSlider } from './components/TimeSlider'
@@ -13,6 +12,12 @@ import { centroid, isValidCell, snapToValidCell } from './lib/grid'
 import { maxAcrossStarts } from './lib/multistart'
 import { searchPlaces } from './lib/onemap'
 import { parseUrlState, serializeUrlState } from './lib/url'
+
+/* MapLibre dominates the bundle, so the map loads as its own chunk: the chrome
+   (search, slider, empty state) paints while the engine streams in. */
+const MapView = lazy(() =>
+  import('./components/MapView').then((m) => ({ default: m.MapView })),
+)
 
 interface Start {
   lat: number
@@ -325,15 +330,18 @@ function App() {
       className="app"
       style={{ '--accent': line.color, '--accent-ink': line.ink } as CSSProperties}
     >
-      <MapView
-        starts={starts}
-        focusedStartIndex={focusIndex < starts.length ? focusIndex : null}
-        boundary={boundary}
-        areaColor={line.color}
-        heatmap={heatmap}
-        frontier={frontier}
-        onMapClick={selectStart}
-      />
+      {/* fallback null: the page background already matches the map's base colour */}
+      <Suspense fallback={null}>
+        <MapView
+          starts={starts}
+          focusedStartIndex={focusIndex < starts.length ? focusIndex : null}
+          boundary={boundary}
+          areaColor={line.color}
+          heatmap={heatmap}
+          frontier={frontier}
+          onMapClick={selectStart}
+        />
+      </Suspense>
       <div className="topbar">
         <SearchBox search={searchPlaces} onSelect={selectStart} onLocate={locate} />
         {status === 'idle' && starts.length === 0 && <EmptyState />}
