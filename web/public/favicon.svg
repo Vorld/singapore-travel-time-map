@@ -1,1 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#fff" stroke="#d42e12" stroke-width="6"/></svg>
+<!-- Start dot + reach ring on the dark signage plate. Green is the 45-min
+     stop (EWL), the default travel time. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1d1f23"/><circle cx="16" cy="16" r="9.5" fill="none" stroke="#009645" stroke-width="5"/><circle cx="16" cy="16" r="3.5" fill="#f7f8f8"/></svg>
