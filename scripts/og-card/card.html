@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- Open Graph share card, rendered to web/public/og.png by generate.mjs.
+     1200x630. Same signage chrome as the app: dark plate, LTA Identity for
+     signage text, Stroudley for prose, one pill per time stop in its MRT
+     line colour (mirrors TIME_STOPS in web/src/lib/timeStops.ts).
+     NOTE: LTA Identity is a 76-glyph subset (letters, digits, a few marks —
+     no "?"), so the tagline must stay in Stroudley. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      @font-face {
+        font-family: 'LTA Identity';
+        src: url(data:font/woff2;base64,{{LTA_FONT_B64}}) format('woff2');
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: 'Stroudley';
+        src: url(data:font/woff2;base64,{{STROUDLEY_FONT_B64}}) format('woff2');
+        font-weight: 400;
+      }
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #101113;
+        display: flex;
+      }
+      .plate {
+        position: relative;
+        flex: 1;
+        margin: 24px;
+        border-radius: 24px;
+        background: #1d1f23;
+        border: 1px solid #45494f;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 88px;
+      }
+      /* Reach contours: concentric rings around a start point on the right,
+         one per time stop, near->far. Faded on the left so text stays clear. */
+      .rings {
+        position: absolute;
+        top: 50%;
+        right: -250px;
+        width: 960px;
+        height: 960px;
+        transform: translateY(-50%);
+        -webkit-mask-image: linear-gradient(to right, transparent 8%, black 60%);
+        mask-image: linear-gradient(to right, transparent 8%, black 60%);
+      }
+      .ring {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        border-style: solid;
+      }
+      .start-dot {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #f7f8f8;
+        border: 6px solid #101113;
+      }
+      .title {
+        position: relative;
+        font-family: 'LTA Identity', sans-serif;
+        font-weight: 500;
+        font-size: 84px;
+        line-height: 1.06;
+        letter-spacing: 0.005em;
+        color: #f7f8f8;
+        max-width: 640px;
+      }
+      .tagline {
+        position: relative;
+        margin-top: 28px;
+        font-family: 'Stroudley', sans-serif;
+        font-size: 37px;
+        color: #b7bcc3;
+      }
+      .stops {
+        position: relative;
+        margin-top: 64px;
+        display: flex;
+        gap: 18px;
+      }
+      .pill {
+        font-family: 'LTA Identity', sans-serif;
+        font-weight: 500;
+        font-size: 30px;
+        letter-spacing: 0.02em;
+        padding: 12px 26px;
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="plate">
+      <div class="rings">
+        <div class="ring" style="width: 160px; height: 160px; border-width: 24px; border-color: #d42e12"></div>
+        <div class="ring" style="width: 320px; height: 320px; border-width: 22px; border-color: #fa9e0d; opacity: 0.9"></div>
+        <div class="ring" style="width: 480px; height: 480px; border-width: 20px; border-color: #009645; opacity: 0.8"></div>
+        <div class="ring" style="width: 640px; height: 640px; border-width: 18px; border-color: #005ec4; opacity: 0.7"></div>
+        <div class="ring" style="width: 800px; height: 800px; border-width: 16px; border-color: #9900aa; opacity: 0.6"></div>
+        <div class="ring" style="width: 960px; height: 960px; border-width: 14px; border-color: #9d5b25; opacity: 0.5"></div>
+        <div class="start-dot"></div>
+      </div>
+      <div class="title">Singapore Travel Time Map</div>
+      <div class="tagline">How far can you go on public transport?</div>
+      <div class="stops">
+        <div class="pill" style="background: #d42e12; color: #fff">15 min</div>
+        <div class="pill" style="background: #fa9e0d; color: #1d1f23">30 min</div>
+        <div class="pill" style="background: #009645; color: #fff">45 min</div>
+        <div class="pill" style="background: #005ec4; color: #fff">60 min</div>
+        <div class="pill" style="background: #9900aa; color: #fff">75 min</div>
+        <div class="pill" style="background: #9d5b25; color: #fff">90 min</div>
+      </div>
+    </div>
+  </body>
+</html>

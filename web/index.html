@@ -13,9 +13,103 @@
       crossorigin
     />
     <title>Singapore Travel Time Map</title>
+    <meta
+      name="description"
+      content="See where you can get to in Singapore on public transport within a chosen time. Pin a starting point, pick 15 to 90 minutes, and the map shades everywhere you can reach."
+    />
+    <link rel="canonical" href="https://traveltime.venugopal.net/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Singapore Travel Time Map" />
+    <meta property="og:title" content="Singapore Travel Time Map" />
+    <meta
+      property="og:description"
+      content="See where you can get to in Singapore on public transport within a chosen time. Pin a starting point, pick 15 to 90 minutes, and the map shades everywhere you can reach."
+    />
+    <meta property="og:url" content="https://traveltime.venugopal.net/" />
+    <meta property="og:image" content="https://traveltime.venugopal.net/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Singapore Travel Time Map — how far can you go?"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Singapore Travel Time Map" />
+    <meta
+      name="twitter:description"
+      content="See where you can get to in Singapore on public transport within a chosen time. Pin a starting point, pick 15 to 90 minutes, and the map shades everywhere you can reach."
+    />
+    <meta name="twitter:image" content="https://traveltime.venugopal.net/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Singapore Travel Time Map",
+        "alternateName": "Singapore isochrone map",
+        "url": "https://traveltime.venugopal.net/",
+        "description": "See where you can get to in Singapore on public transport within a chosen time. Pin a starting point, pick 15 to 90 minutes, and the map shades everywhere you can reach.",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "SGD"
+        }
+      }
+    </script>
+
+    <style>
+      /* Pre-mount shell only: React replaces #root on mount. Mirrors the
+         app's dark signage chrome so the handoff doesn't flash. */
+      html {
+        background: #1d1f23;
+      }
+      body {
+        margin: 0;
+      }
+      .boot {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 1.5rem;
+        text-align: center;
+        color: #f7f8f8;
+        font-family: 'LTA Identity', 'Helvetica Neue', Arial, sans-serif;
+      }
+      .boot h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+      }
+      .boot p {
+        margin: 0;
+        max-width: 26rem;
+        color: #b7bcc3;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <h1>Singapore Travel Time Map</h1>
+        <p>
+          How far can you go? This map shades everywhere you can reach with
+          Singapore public transport within the time you choose — from 15 to 90
+          minutes.
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
