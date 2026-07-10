@@ -107,6 +107,36 @@
         line-height: 1.5;
         font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
       }
+      /* Same pulsing dots the app uses for its loading states, in the
+         default 45-min green, so the boot screen reads as loading. */
+      .boot-dots {
+        display: flex;
+        gap: 0.375rem;
+        margin-top: 0.5rem;
+      }
+      .boot-dots span {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: #009645;
+        animation: boot-dot-pulse 1.2s ease-in-out infinite;
+      }
+      .boot-dots span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .boot-dots span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes boot-dot-pulse {
+        0%,
+        60%,
+        100% {
+          opacity: 0.25;
+        }
+        30% {
+          opacity: 1;
+        }
+      }
     </style>
   </head>
   <body>
@@ -118,6 +148,7 @@
           Singapore public transport within the time you choose — from 15 to 90
           minutes.
         </p>
+        <div class="boot-dots" aria-hidden="true"><span></span><span></span><span></span></div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

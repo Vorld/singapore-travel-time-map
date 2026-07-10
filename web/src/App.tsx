@@ -330,8 +330,18 @@ function App() {
       className="app"
       style={{ '--accent': line.color, '--accent-ink': line.ink } as CSSProperties}
     >
-      {/* fallback null: the page background already matches the map's base colour */}
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div className="map-loading" role="status">
+            Loading the map…
+            <span className="loading-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </div>
+        }
+      >
         <MapView
           starts={starts}
           focusedStartIndex={focusIndex < starts.length ? focusIndex : null}
