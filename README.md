@@ -1,22 +1,26 @@
 # Singapore Travel Time Map
 
-**[traveltime.venugopal.net](https://traveltime.venugopal.net/)** — see how far
-you can get in Singapore by public transport and walking, from any starting
+**[traveltime.venugopal.net](https://traveltime.venugopal.net/)**
+
+See how far you can get in Singapore by public transport and walking, from any starting
 point, within a chosen amount of time.
 
 Pick where you stay, drag the time slider, and the reachable area draws itself
 on the map. Add more starting points to find where two or more people can meet. Toggle
-the heatmap to see travel times to the whole island at once. Every view is a
+the heatmap to see travel times across the whole island at once. Every view is a
 shareable URL.
+
+## Why I made this
+
+I cam across
 
 ## How it works
 
-Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other. Each origin's results are packed into a tiny binary file, and published as static objects. The web app is a static
+Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other using a search algorithm known as ___. Each origin's results are packed into a tiny binary file, and published as static objects. The web app is a static
 site that fetches this one ~30 KB file each time the user clicks a starting point. 
-There is no other backend at all.
 
-The transit schedules come from a GTFS feed I build from LTA and operator
-primary data and maintained as its own open project:
+The transit schedules used for computing this information come from a [GTFS](https://gtfs.org/getting-started/what-is-gtfs/) feed I built from LTA and operator
+primary data and is maintained as its own open project:
 [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) (all sources,
 methods, and assumptions are documented there).
 
@@ -62,8 +66,8 @@ Precomputation — requires [uv](https://docs.astral.sh/uv/) and Java 21; inputs
 (gitignored) go in `traveltime-precomputation/input/`:
 
 - `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
-- `singapore-gtfs.zip` — the pinned [singapore-gtfs release](https://github.com/Vorld/singapore-gtfs/releases):
-  `gh release download v2026-07-06 -R Vorld/singapore-gtfs -p singapore-gtfs.zip -O traveltime-precomputation/input/singapore-gtfs.zip`
+- `singapore-gtfs.zip` — the latest [singapore-gtfs release](https://github.com/Vorld/singapore-gtfs/releases):
+  `gh release download -R Vorld/singapore-gtfs -p singapore-gtfs.zip -O traveltime-precomputation/input/singapore-gtfs.zip`
 
 ```sh
 cd traveltime-precomputation

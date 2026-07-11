@@ -35,6 +35,8 @@ People living in Singapore who want to understand how accessible different parts
 * New residents unfamiliar with Singapore
 * Renters evaluating housing locations
 * People comparing neighborhoods based on travel convenience
+* Property agents researching property convenience
+* Urban planners understanding reachability with the current transport network.
 
 ## 5. Core User Problem
 
@@ -42,7 +44,7 @@ People often think about location in terms of physical distance, but what matter
 
 A place that looks far on a normal map may be convenient by public transport. A place that looks nearby may be inconvenient due to poor connectivity.
 
-Users need a simple way to see what areas are realistically reachable from where they live.
+Users need a simple way to see what areas are realistically reachable from where they live. 
 
 ## 6. Product Scope
 
