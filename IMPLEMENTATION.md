@@ -30,17 +30,22 @@ ONLINE
 Vercel serves the web app (Vite + React + TS, MapLibre + OneMap tiles)
         │
         ▼
-user picks home → snap to nearest cell → fetch that cell's .bin from R2
+user selects 1–4 starts → snap each to a valid cell → fetch one .bin per start
         │
         ▼
-slider re-thresholds the in-memory grid → marching squares → boundary polygon
+cache fields in memory → derive reach (shared for multiple starts) or a heatmap
+        │
+        ▼
+slider re-thresholds cached data → marching squares → boundary polygon
 ```
 
 **There is no backend.** This is a deliberate design choice as it means that 
 * No server computes anything at request time 
 * The web app is static files and the travel-time data is static files. 
 
-This is what makes the product cheap (free hosting), fast (the slider never needs to recalculate or fetch), and trivially shareable (all state fits in a URL).
+This is what makes the product cheap (free hosting), fast (the slider never reruns
+routing or fetches another origin), and trivially shareable (all durable result state
+fits in a URL).
 
 ---
 
@@ -72,28 +77,43 @@ singapore-travel-time-map/
 │
 └── web/                       ← Vite + React + TypeScript
     ├── package.json
+    ├── README.md              ← web architecture and development notes
     ├── index.html
     └── src/
         ├── main.tsx
-        ├── App.tsx            ← puts everything together
-        ├── lib/               ← plain logic (strictly no React), unit-tested
-        │   ├── grid.ts        ← coordinate to cell math
-        │   ├── data.ts        ← fetches and decodes the dataset
-        │   ├── contour.ts     ← turns travel times into the boundary polygon
-        │   ├── url.ts         ← keeps app state in the URL for sharing
-        │   └── onemap.ts      ← OneMap search client
-        └── components/        
-            ├── MapView.tsx    ← the map itself
-            ├── TimeSlider.tsx
-            ├── SearchBox.tsx
-            ├── SharePanel.tsx
-            ├── EmptyState.tsx
-            └── ErrorState.tsx
+        ├── App.tsx            ← composes state, hooks, and UI
+        ├── components/        ← rendering and user-event adapters
+        │   ├── EmptyState.tsx
+        │   ├── ErrorState.tsx
+        │   ├── MapView.tsx    ← MapLibre layers, sources, and markers
+        │   ├── SearchBox.tsx
+        │   ├── StartsRail.tsx
+        │   ├── StatusNotices.tsx
+        │   └── TimeSlider.tsx
+        ├── hooks/             ← browser effects and async workflows
+        │   ├── useAppBootstrap.ts
+        │   ├── usePlaceSearch.ts
+        │   ├── useStartActions.ts
+        │   ├── useTravelGeometry.ts
+        │   └── useUrlSync.ts
+        └── lib/               ← framework-free state, domain logic, and clients
+            ├── appState.ts    ← app reducer and state transitions
+            ├── starts.ts      ← shared start model and loading helpers
+            ├── grid.ts        ← coordinate-to-cell math
+            ├── data.ts        ← fetches and decodes the dataset
+            ├── contour.ts     ← turns travel times into boundary polygons
+            ├── heatmap.ts     ← builds cumulative travel-time bands
+            ├── multistart.ts  ← combines multiple travel-time fields
+            ├── startShapes.ts ← shared rail and map-marker shapes
+            ├── timeStops.ts   ← slider stops and colours
+            ├── url.ts         ← parses and serializes shareable state
+            └── onemap.ts      ← OneMap search client
 ```
 
 Rules:
 
-- `lib/` never imports from `components/` and `components/` never fetch. `App.tsx` is where they must be composed.
+- `lib/` does not depend on React or `components/`. Reducer transitions and geometry stay testable without rendering the app.
+- `hooks/` own effects and async browser workflows. `components/` render state and report user intent; `App.tsx` only composes those pieces.
 - The precomputation and the web app **never import each other's code**. Their only shared knowledge is the data contract below, and the web side learns everything variable from `meta.json` at runtime.
 
 ---
@@ -246,22 +266,49 @@ uploads `meta.json` last with a short max-age.
 ### State 
 
 ```ts
-{ home: {lat, lng} | null, minutes: 15|30|45|60|75|90, status: idle|loading|ready|error }
+interface AppState {
+  starts: Start[]              // 0–4 loaded origins
+  focusedIndex: number         // start replaced by the next map/search selection
+  placingIndex: number | null  // empty rail slot waiting for a selection
+  loadingStartIndex: number | null
+  minutes: 15 | 30 | 45 | 60 | 75 | 90
+  view: 'reach' | 'heatmap'
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  error: string
+}
 ```
 
-`url.ts` serializes exactly `?lat=&lng=&t=`. This URL serves as the share link (PRD §12: recipient sees the same view). On load, if params are present, hydrate and render immediately.
+`appState.ts` owns transitions through a reducer. Dataset metadata and URL-hydration
+progress are local to `useAppBootstrap`; animated minutes and map geometry are derived
+by `useTravelGeometry` rather than stored twice.
+
+`url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>` and adds
+`&view=heat` for a single-start heatmap. It still accepts the older `lat`/`lng` and
+`starts` inputs when reading links. `useUrlSync` updates the address bar only after
+bootstrap has finished, so loading an existing link cannot overwrite it with empty
+state.
 
 ### Flow
 
-1. **Empty state** — map of Singapore + explanation card + search box (PRD §11.2).
-2. **Set home** by any of: OneMap search (addresses + 6-digit postal codes, via `onemap.ts`), tap on map, or browser geolocation. All three produce `{lat,lng}` — one code path after that.
-3. `grid.ts` snaps `{lat,lng}` to the nearest land cell using `meta.json`, then `data.ts` fetches `cells/{cellId}.bin` (~30 KB) and keeps the `Uint8Array` in memory.
-4. `contour.ts` thresholds the array at `minutes` and runs marching squares (`d3-contour`) → GeoJSON polygon → `MapView` renders it as a filled layer with a visible outline. 
-5. **Slider change** re-runs step 4 from memory without any fetching (PRD §13 fast interaction). **Home change** re-runs step 3–4 (one new 30 KB fetch).
-6. **Error state** (PRD §11.4) when: point snaps nowhere within a sane radius (e.g. clicked the sea), fetch fails, or cell is unreachable-only.
+1. `useAppBootstrap` fetches `meta.json`, parses any shared URL, and loads its start cells.
+2. **Empty state** — map of Singapore + explanation card + search box (PRD §11.2).
+3. **Select a start** through OneMap search, a map tap, or browser geolocation. All
+   three reach the same `selectStart` action in `useStartActions`.
+4. `grid.ts` snaps coordinates to the nearest valid cell, then `data.ts` fetches
+   `cells/{cellId}.bin` (~30 KB). Each loaded `Start` keeps that `Uint8Array` in memory.
+5. `useTravelGeometry` combines multiple fields when needed, thresholds the active
+   field through `contour.ts`, and builds heatmap bands through `heatmap.ts`.
+6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
+   markers. Slider changes recompute from memory; selecting or replacing a start is
+   the only action that fetches another origin file.
+7. `useUrlSync` serializes successful state changes. `StatusNotices` renders loading,
+   placement, no-overlap, and error feedback.
 
 ### Map
 
 - MapLibre GL with OneMap raster tiles (free, Singapore Open Data Licence, attribution required per OneMap terms).
-- Home marker + boundary layer are overlays. Controls: search box (top), time slider (bottom, thumb-reachable), multipoint rail.
-
+- Shape-coded start markers sit above the active travel-time geometry. Reach mode shows
+  one boundary (the shared reachable area for multiple starts); single-start heatmap
+  mode shows coloured bands and an outer frontier.
+- Controls: search box (top), time slider or heatmap legend (bottom,
+  thumb-reachable), and the start rail.
