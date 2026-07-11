@@ -124,9 +124,7 @@ Original software source code in this repository is licensed under the
 That license does **not** apply to:
 
 - font files under `web/public/fonts/`;
-- source inputs under `traveltime-precomputation/input/`;
-- generated or published travel-time datasets, including
-  `traveltime-precomputation/output/`, `web/public/data/`, and the R2 dataset; or
+- source inputs under `traveltime-precomputation/input/`; or
 - third-party packages, services, map tiles, and data, which remain governed by
   their respective terms.
 
