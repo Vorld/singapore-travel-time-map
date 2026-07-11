@@ -12,7 +12,9 @@ shareable URL.
 
 ## Why I made this
 
-I came across this [Transit Time Cartogram for the New York City Subway](https://castrio.me/nyc/) made by Anthony Castrio. I realised three things:
+I came across this [Transit Time Cartogram for the New York City Subway](https://castrio.me/nyc/) made by Anthony Castrio and *loved* it!
+
+Playing around with it, I realised three things:
 
 1) A place that looks far distance-wise may actually be convenient by public transport. 
 2) A place that looks nearby may actually be inconvenient due to poor connectivity.
@@ -29,7 +31,8 @@ I hope this app gives you a way to:
 ## How it works
 
 Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other using a search algorithm called [RAPTOR](https://github.com/conveyal/r5). Each origin's results are packed into a tiny binary file and published as static objects. The web app is a static
-site that fetches this one ~30 KB file each time the user clicks a starting point.
+site that fetches one ~30 KB file whenever a starting point is selected or repositioned
+through search, a map tap, or geolocation.
 
 The transit schedules used in this computation come from a [GTFS](https://gtfs.org/getting-started/what-is-gtfs/) feed I built from LTA and operator
 primary data, maintained as its own open project:
@@ -60,7 +63,7 @@ cd web
 npm install
 npm run dev     # local dev server
 npm run lint
-npm run test    # vitest unit tests (lib/)
+npm run test    # Vitest logic and component tests
 npm run build
 ```
 
@@ -107,6 +110,9 @@ it captures exactly what you were looking at. See
   [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs)
 - Walking network: © [OpenStreetMap](https://www.openstreetmap.org/copyright)
   contributors
+- LTA Identity font: [IdentityFont](https://github.com/jglim/IdentityFont), a
+  reconstruction by jglim of the typeface used in Singapore's public transport
+  graphics
 
 Travel times are modeled estimates for a typical weekday. This is an unofficial
 project, not endorsed by LTA or any transport operator.
