@@ -2,24 +2,14 @@
 
 # Singapore Travel Time Map
 
-Companion to [PRD.md](PRD.md). The PRD defines *what* we build; this document defines *how*.
-
-Guiding principles, in priority order:
-
-1. **KISS** — no extra features, no speculative abstractions. The best version of this product is the one that wires cleanly and reads easily.
-2. **Separation of concerns** — each module does one thing; the pipeline and the web app share nothing except a data contract.
-3. **DRY / SOLID** — constants and schemas defined once; small files, single responsibilities, dependencies point one way.
-
----
-
 ## 1. Architecture Overview
 
-The system has two halves that never run at the same time and share only a data contract (§3):
+The system has two halves that share only a data contract (§3):
 
 ```
 OFFLINE (run occasionally, on your machine)
 ────────────────────────────────────────────────────────────────
-GTFS feed release (singapore-gtfs) ───┐   (external repo: sources, method, gates)
+GTFS feed release (singapore-gtfs) ───┐   (separate repo)
                                       ├─► r5py builds multimodal network
 BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
@@ -35,7 +25,7 @@ BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
                     upload to Cloudflare R2  (/v1/…)
 
-ONLINE (static site, no backend)
+ONLINE (static site)
 ────────────────────────────────────────────────────────────────
 Vercel serves the web app (Vite + React + TS, MapLibre + OneMap tiles)
         │
@@ -46,9 +36,11 @@ user picks home → snap to nearest cell → fetch that cell's .bin from R2
 slider re-thresholds the in-memory grid → marching squares → boundary polygon
 ```
 
-**The core invariant: there is no backend.** No server computes anything at request time. The web app is static files; the travel-time data is static files. This is what makes the product cheap (free hosting), fast (the slider never hits the network), and trivially shareable (all state fits in a URL).
+**There is no backend.** This is a deliberate design choice as it means that 
+* No server computes anything at request time 
+* The web app is static files and the travel-time data is static files. 
 
-Anything that would break this invariant — an API route, a database, server-side rendering — is out of scope by definition.
+This is what makes the product cheap (free hosting), fast (the slider never needs to recalculate or fetch), and trivially shareable (allV state fits in a URL).
 
 ---
 
@@ -60,15 +52,15 @@ One repository, two independent projects plus docs:
 singapore-travel-time-map/
 ├── PRD.md                     ← product requirements (non-technical)
 ├── IMPLEMENTATION.md          ← this file: the technical design
-├── README.md                  ← project front door for visitors
-├── .gitignore                 ← excludes pipeline/input/, pipeline/output/, web env files
-├── .github/workflows/ci.yml   ← typecheck + lint + build (web), lint (pipeline)
+├── README.md                  
+├── .gitignore                 
+├── .github/workflows/ci.yml   
 │
 ├── pipeline/                  ← Python 3.12, managed with uv. Never deployed.
 │   ├── pyproject.toml
-│   ├── config.py              ← ALL knobs live here (grid size, departure window, …)
+│   ├── config.py              ← ALL constants live here (grid size, departure window, …)
 │   ├── grid.py                ← build square grid, clip to land, cell↔coordinate math
-│   ├── network.py             ← thin r5py wrapper: inputs in, TransportNetwork out
+│   ├── network.py             ← r5py wrapper: inputs in, TransportNetwork out
 │   ├── matrix.py              ← run the travel-time matrix for a set of origins
 │   ├── pack.py                ← matrix rows → per-origin .bin files + meta.json
 │   ├── compress_cells.py      ← gzip output/cells/ into a staged upload set

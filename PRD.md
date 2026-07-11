@@ -2,13 +2,13 @@
 
 # Singapore Travel Time Map
 
-## 1. Product Summary
+## 1. Product
 
-Singapore Travel Time Map is a simple map-based tool that helps users understand where they can travel within a selected amount of time from where they live.
+Singapore Travel Time Map is a simple tool that helps users understand where they can travel within a selected amount of time from where they live.
 
 A user enters or selects their home location, chooses a travel-time limit, and sees the reachable area on a map.
 
-The product is designed to answer one question:
+The product is designed to answer one simple question:
 
 > Where can I get to in Singapore within this amount of time?
 
@@ -103,20 +103,14 @@ The selected location should be clearly shown on the map.
 
 ### 8.2 Travel-Time Limit
 
-The user should be able to choose a travel-time limit.
-
-Recommended values:
+The user should be able to choose a travel-time limit in 15 minute intervals:
 
 * 15 minutes
 * 30 minutes
-* 45 minutes
+* 45 minutes (Default)
 * 60 minutes
 * 75 minutes
 * 90 minutes
-
-Default value:
-
-* 45 minutes
 
 ## 9. Main Output
 
