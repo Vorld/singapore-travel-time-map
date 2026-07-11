@@ -8,9 +8,8 @@ import { latStep, lngStep, type GridDef } from './grid'
  * Marching-squares a scalar mask into a GeoJSON MultiPolygon in lng/lat, or null
  * when the contour is empty. Smoothing is on; for a 0/1 mask at threshold 0.5 the
  * boundary sits between set and unset cells, and any unset region enclosed by set
- * cells becomes a hole. That hole behaviour is what lets the heatmap build annular
- * bands from disjoint membership masks (contour.ts is shared by reachableArea and
- * heatmapBands): adjacent bands tile exactly with no gaps or overlaps.
+ * cells becomes a hole. The heatmap reuses this geometry for cumulative travel-time
+ * regions, then subtracts consecutive regions to produce adjacent bands.
  */
 export function maskToMultiPolygon(
   g: GridDef,

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { usePlaceSearch } from '../hooks/usePlaceSearch'
 import type { Place } from '../lib/onemap'
 
 interface Props {
@@ -8,67 +9,27 @@ interface Props {
 }
 
 export function SearchBox({ search, onSelect, onLocate }: Props) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Place[]>([])
-  const [resultsQuery, setResultsQuery] = useState('')
-  const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
-  const activeRef = useRef(false)
-  const searchRunRef = useRef(0)
-
-  useEffect(() => {
-    const q = query.trim()
-    const runId = ++searchRunRef.current
-    setOpen(false)
-
-    if (q.length < 3) {
-      setResults([])
-      setResultsQuery('')
-      return
-    }
-
-    setResults([])
-    setResultsQuery('')
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      search(q, controller.signal)
-        .then((places) => {
-          if (controller.signal.aborted || searchRunRef.current !== runId) return
-          setResults(places)
-          setResultsQuery(q)
-          setOpen(activeRef.current && places.length > 0)
-        })
-        .catch(() => {
-          if (controller.signal.aborted || searchRunRef.current !== runId) return
-          setResults([])
-          setResultsQuery('')
-          setOpen(false)
-        })
-    }, 300)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query, search])
+  const {
+    query,
+    results,
+    hasCurrentResults,
+    showResults,
+    updateQuery,
+    focusSearch,
+    dismissResults,
+    clearSearch,
+  } = usePlaceSearch(search)
 
   useEffect(() => {
     const close = (e: PointerEvent) => {
       if (!boxRef.current?.contains(e.target as Node)) {
-        activeRef.current = false
-        setOpen(false)
+        dismissResults()
       }
     }
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
-  }, [])
-
-  function clearSearch() {
-    activeRef.current = false
-    setQuery('')
-    setResults([])
-    setResultsQuery('')
-    setOpen(false)
-  }
+  }, [dismissResults])
 
   function pick(place: Place) {
     clearSearch()
@@ -79,10 +40,6 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
     clearSearch()
     onLocate()
   }
-
-  const normalizedQuery = query.trim()
-  const hasCurrentResults = resultsQuery === normalizedQuery && results.length > 0
-  const showResults = open && hasCurrentResults
 
   return (
     <div className="searchbox" ref={boxRef}>
@@ -106,14 +63,8 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
             placeholder="Search an address or postal code"
             aria-label="Search an address or postal code"
             value={query}
-            onChange={(e) => {
-              activeRef.current = true
-              setQuery(e.target.value)
-            }}
-            onFocus={() => {
-              activeRef.current = true
-              if (hasCurrentResults) setOpen(true)
-            }}
+            onChange={(e) => updateQuery(e.target.value)}
+            onFocus={focusSearch}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault()

@@ -7,7 +7,7 @@ interface Props {
   onChange: (minutes: number) => void
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
-  /** Heatmap bands one origin, so the toggle is disabled once there are 2+ starts. */
+  /** Heatmap supports one origin, so the toggle is disabled once there are 2+ starts. */
   heatmapDisabled: boolean
   onToggleHeatmap: () => void
 }

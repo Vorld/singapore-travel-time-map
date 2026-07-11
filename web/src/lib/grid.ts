@@ -1,4 +1,4 @@
-// Cell math mirroring pipeline/grid.py — all constants come from meta.json
+// Cell math mirroring traveltime-precomputation/grid.py. All constants come from meta.json
 // (IMPLEMENTATION.md §3): row-major, row 0 = south, col 0 = west.
 
 export interface GridDef {
@@ -41,8 +41,8 @@ export function isValidCell(bitmap: Uint8Array, cellId: number): boolean {
 }
 
 /**
- * Nearest valid (land/served) cell to a point, searching outward ring by ring.
- * Returns null if none within maxRings (point is far out at sea).
+ * Searches outward ring by ring and returns the nearest valid cell in the first
+ * ring that contains one. Returns null when no candidate exists within maxRings.
  */
 export function snapToValidCell(
   g: GridDef,
