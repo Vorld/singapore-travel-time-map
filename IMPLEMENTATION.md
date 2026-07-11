@@ -1,4 +1,4 @@
-# Implementation Plan
+# Technical Design
 
 # Singapore Travel Time Map
 
@@ -19,7 +19,7 @@ The system has two halves that never run at the same time and share only a data 
 ```
 OFFLINE (run occasionally, on your machine)
 ────────────────────────────────────────────────────────────────
-primary data ──► our GTFS builder ────┐   (sources & method: GTFS-SOURCES.md)
+GTFS feed release (singapore-gtfs) ───┐   (external repo: sources, method, gates)
                                       ├─► r5py builds multimodal network
 BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
@@ -58,15 +58,11 @@ One repository, two independent projects plus docs:
 
 ```
 singapore-travel-time-map/
-├── PRD.md
-├── IMPLEMENTATION.md          ← this file
-├── GTFS-SOURCES.md            ← GTFS data sources, methods, and decisions
-├── README.md                  ← quickstart for both halves
+├── PRD.md                     ← product requirements (non-technical)
+├── IMPLEMENTATION.md          ← this file: the technical design
+├── README.md                  ← project front door for visitors
 ├── .gitignore                 ← excludes pipeline/input/, pipeline/output/, web env files
 ├── .github/workflows/ci.yml   ← typecheck + lint + build (web), lint (pipeline)
-│
-├── data/raw/                  ← committed one-time primary-data extracts (GTFS-SOURCES.md)
-├── scripts/extract/           ← the scrapers that filled data/raw/; not expected to rerun
 │
 ├── pipeline/                  ← Python 3.12, managed with uv. Never deployed.
 │   ├── pyproject.toml
@@ -79,8 +75,7 @@ singapore-travel-time-map/
 │   ├── upload.py              ← publish staged gzip cells + meta.json to R2
 │   ├── upload_common.py       ← .env, manifest, and size-limit helpers
 │   ├── run.py                 ← orchestrator: grid → network → matrix → pack
-│   ├── gtfs/                  ← GTFS builder: data/raw → input/singapore-gtfs.zip (§4)
-│   ├── input/                 ← downloaded .pbf + built GTFS zip (gitignored)
+│   ├── input/                 ← downloaded .pbf + GTFS feed release (gitignored)
 │   └── output/                ← raw .bin cells, staged gzip cells, meta.json (gitignored)
 │
 └── web/                       ← Vite + React + TypeScript. Deployed to Vercel.
@@ -171,26 +166,25 @@ That's the entire format.
 | Input | Source | Notes |
 |---|---|---|
 | Walking network | [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) (`Singapore.osm.pbf`, ~37 MB, refreshed weekly) | Pre-cropped to Singapore — no `osmium` step. Fallback if BBBike disappears: Geofabrik `malaysia-singapore-brunei` + crop |
-| Transit schedules | Our own GTFS, built from primary data in `data/raw/` — see `GTFS-SOURCES.md` | The community feed we started with proved structurally broken (interchanges unserved, no LRT trips, no transfers.txt); we build from LTA/operator sources directly. Same `pipeline/input/singapore-gtfs.zip` contract, zero code change here |
+| Transit schedules | [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) release asset, pinned by tag | Our own feed, built from LTA/operator primary data (the community feed we started with proved structurally broken). Sources, method, and validation gates are documented in that repo. Contract here is just the file `pipeline/input/singapore-gtfs.zip` |
 | Land boundary | OneMap / data.gov.sg Singapore boundary polygon | Used by `grid.py` to clip cells to land |
 
-### GTFS builder (`pipeline/gtfs/`)
+### GTFS feed (external — [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs))
 
-Turns the committed extracts in `data/raw/` into `input/singapore-gtfs.zip`, fully offline —
-the builder never touches the network. Sources, derivation methods, and decisions live in
-`GTFS-SOURCES.md`; the module split mirrors them:
+The feed is built, tested, and released by its own repository; this pipeline only consumes
+the release asset. Download the **pinned** tag — new feed versions are adopted deliberately,
+never via `latest`:
 
-- `concordance.py` — one station registry joining LTA codes, combined interchange codes,
-  SimplyGo IDs, and shapefile coordinates. Everything else keys off it.
-- `rail_times.py` — per-line hop times from SimplyGo adjacent pairs (LRT petals fitted from
-  all-pair times); `headways.py` — averaged per-line headways from the LTA map fragments.
-- `rail.py` / `bus.py` — assemble stops (parent + per-line children), routes, frequency-based
-  trips, stop_times, transfers (rail); bus stop_times from first-bus differencing with a
-  distance-curve fallback and a configurable runtime multiplier.
-- `checks.py` — structural gates that must pass before the zip is written: every stop served,
-  every route has trips, every interchange crossable (the exact failures of the community
-  feed we replaced), plus MobilityData validator in CI.
-- `build.py` — orchestrator: registry → rail → bus → checks → zip.
+```sh
+gh release download v2026-07-06 -R Vorld/singapore-gtfs \
+  -p singapore-gtfs.zip -O pipeline/input/singapore-gtfs.zip
+```
+
+**The feed is taken as ground truth.** All schedule validation — structural gates, the
+MobilityData validator, model tests against measured journey times — happens in the feed
+repo before a release is cut; this pipeline does not re-validate it. When adopting a new
+release, update the pinned tag above and eyeball an M1 spike from a familiar origin
+before committing to a full matrix run.
 
 ### Parameters (all in `config.py`, nowhere else)
 
@@ -202,7 +196,6 @@ the builder never touches the network. Sources, derivation methods, and decision
 | `PERCENTILE` | 50 (median) | "Typically reachable" |
 | `MAX_TRIP_MINUTES` | 180 | Cap; beyond this stored as unreachable-adjacent clamp |
 | `WALK_SPEED_KMH` / `MAX_WALK_MIN` | 4.8 / 15 | Conventional defaults |
-| `BUS_RUNTIME_MULTIPLIER` | 1.05 | Conservative daytime traffic adjustment over first-bus runtimes; affects bus in-vehicle hop times only |
 
 ### Flow (`run.py`)
 
@@ -216,6 +209,65 @@ the builder never touches the network. Sources, derivation methods, and decision
 ### Expected cost
 
 ~32k origins × ~60 departure samples is an overnight-to-weekend job on a strong multicore desktop, or a few hours on a rented 32–64-core box (tens of dollars). It's embarrassingly parallel across origins and resumable in batches, so resolution is purely a time/money knob. Re-run cadence: whenever LTA route changes are significant — realistically every few months; the product tolerates staleness (PRD excludes real-time data).
+
+### Runbook — full dataset run
+
+Requires uv and Java 21 (a local JDK in `pipeline/.jdk/` works):
+
+```sh
+cd pipeline
+export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
+
+uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
+uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
+uv run python run.py                    # full run (hours); resumable — just rerun if interrupted
+uv run python viz.py <originCellId>     # eyeball map -> output/spike-<id>.html
+```
+
+The run prints progress + ETA per 500-origin batch. To resume faster with multiple
+workers, stop any existing `run.py` first but do **not** delete `output/cells` — the
+parallel runner skips completed origin files and only shards the remaining work:
+
+```sh
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G --dry-run
+uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G
+```
+
+Each worker writes to the same `output/cells/{originId}.bin` checkpoint format; logs go to
+`output/logs/parallel-worker-*.log`, and rerunning resumes safely.
+
+### Runbook — publish to R2
+
+One-time Cloudflare setup: create an R2 bucket; under **R2 → Manage API Tokens** create a
+token with *Object Read & Write* on that bucket; enable public access (custom domain
+proxied through Cloudflare is best; the `r2.dev` URL works to start); add a CORS policy
+allowing `GET` from the app origins. Credentials and upload knobs live in the repo-root
+`.env` (exported environment variables take precedence for one-off overrides):
+
+```dotenv
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...
+
+UPLOAD_GZIP_LEVEL=3
+UPLOAD_COMPRESS_WORKERS=32
+UPLOAD_WORKERS=64
+UPLOAD_MAX_GB=10
+UPLOAD_ALLOW_OVER_LIMIT=0
+```
+
+```sh
+cd pipeline
+uv run python compress_cells.py   # gzip output/cells/ into output/cells-gz-l3/, print total size
+uv run python upload.py           # upload staged cells first, then meta.json last
+```
+
+`compress_cells.py` is safe to rerun: it skips fresh staged files, prunes staged files for
+deleted source cells, writes a manifest, and aborts past `UPLOAD_MAX_GB` (`--force`
+recompresses everything). `upload.py` refuses stale manifests, keeps public object names as
+`v1/cells/{cellId}.bin` while uploading gzip bytes with `Content-Encoding: gzip`, and
+uploads `meta.json` last with a short max-age.
 
 ---
 
@@ -299,7 +351,7 @@ Each milestone = one GitHub issue, done in order. M1 gates everything: it valida
 - **M3 — Core map experience.** MapView with OneMap tiles, tap-to-select home, snap + fetch + decode, time slider, boundary rendering. This is the PRD's core loop working end-to-end against real R2 data.
 - **M4 — Location inputs + states.** OneMap search box (address/postal code), browser geolocation, empty state, error state, all PRD §10 copy.
 - **M5 — Share + mobile polish.** URL state hydration, share button (copy link / native share sheet), mobile layout pass, walkthrough of PRD §16 success criteria.
-- **M6 — Own GTFS feed.** The community feed proved structurally broken (see GTFS-SOURCES.md), invalidating M1/M2 outputs. Extract primary data once into `data/raw/` (done), build `pipeline/gtfs/` per §4, pass the structural gates, then re-run the M1 eyeball spike and the M2 full matrix on the new feed.
+- **M6 — Own GTFS feed.** The community feed proved structurally broken, invalidating M1/M2 outputs. Built our own feed from primary data, passed the structural gates, then re-ran the M1 eyeball spike and the M2 full matrix on it. The builder has since been extracted to [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) (§4); this repo consumes its releases.
 
 Deferred by design (PRD §6): heatmap mode (the `.bin` grid already contains it — render with a color ramp later), comparison mode, everything else on the out-of-scope list.
 

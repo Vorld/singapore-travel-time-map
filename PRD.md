@@ -46,7 +46,7 @@ Users need a simple way to see what areas are realistically reachable from where
 
 ## 6. Product Scope
 
-### In Scope for MVP
+### In Scope
 
 The MVP includes:
 
@@ -57,20 +57,24 @@ The MVP includes:
 * A shareable map link
 * Mobile-friendly usage
 
-### Out of Scope for MVP
+Shipped after the MVP (see §18–19):
 
-The MVP does not include:
+* A heatmap view showing travel times across the whole island
+* Multiple starting points with a shared reachable area
+
+### Out of Scope
+
+The product does not include:
 
 * Turn-by-turn directions
 * Route planning
 * Fare calculation
 * Real-time travel disruptions
 * Bus arrival times
-* Multiple saved locations
+* Saved locations
 * User accounts
 * Login
-* Commute comparisons
-* Heatmap mode
+* Side-by-side commute comparisons
 * Advanced filters
 * Real estate listings
 * Recommendation engine
@@ -234,8 +238,7 @@ The map should be the main interface. Controls should support the map, not compe
 
 The app should not become a route planner. It should not try to answer every transport question.
 
-
-### 15.5 Make Sharing Frictionless
+### 15.4 Make Sharing Frictionless
 
 Users should be able to share a result without logging in or saving anything manually.
 
@@ -274,13 +277,11 @@ The MVP is successful if users can:
 * Error rate when selecting a location
 * Mobile completion rate
 
-## 18. Future Extension: Heatmap Mode
+## 18. Heatmap Mode (Shipped)
 
-Heatmap mode is not part of the MVP.
+Users can toggle between two views of the same result.
 
-In a future version, users may toggle from boundary mode to heatmap mode.
-
-### Boundary Mode
+### Boundary Mode (default)
 
 Answers:
 
@@ -292,20 +293,25 @@ Answers:
 
 > How long does it take to get to different parts of Singapore?
 
-Heatmap mode should remain optional and should not replace the simple boundary experience.
+Heatmap mode is optional and does not replace the simple boundary experience.
+The toggle must stay a single, obvious control; switching views should not
+lose the selected location or travel time.
 
-## 19. Future Extension: Comparison/Multi-Location Mode
+## 19. Multiple Starting Points (Shipped)
 
-A future version may allow users to input two or more locations.
+Users can add more than one starting point. The map then shows the area
+reachable from **every** starting point within the selected time.
 
 Example use cases:
 
-* Compare commute access from different homes
-* Allow people to find overlaps in travel times from their respective locations to find meeting locations
+* Two friends finding where they can meet within 45 minutes of both homes
+* A couple looking for a neighbourhood convenient to both workplaces
 
-This is not part of the MVP.
+Adding people should feel as simple as setting the first location. A shared
+link preserves all starting points and the selected time. The single-start
+experience remains the default and must stay as simple as before.
 
-## 21. MVP Definition
+## 20. MVP Definition
 
 The first version should be limited to:
 
