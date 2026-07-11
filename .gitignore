@@ -7,10 +7,10 @@ web/dist/
 __pycache__/
 *.pyc
 
-# pipeline data artifacts — never committed (see IMPLEMENTATION.md §6)
-pipeline/input/
-pipeline/output/
-pipeline/.jdk/
+# precomputation data artifacts — never committed (see IMPLEMENTATION.md §6)
+traveltime-precomputation/input/
+traveltime-precomputation/output/
+traveltime-precomputation/.jdk/
 
 # environment & secrets
 .env
@@ -25,5 +25,5 @@ pipeline/.jdk/
 # vercel
 .vercel/
 
-# local dev dataset for the web app (copy of pipeline output)
+# local dev dataset for the web app (copy of precomputation output)
 web/public/data/

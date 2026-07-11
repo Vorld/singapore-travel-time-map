@@ -56,11 +56,11 @@ singapore-travel-time-map/
 ├── .gitignore                 
 ├── .github/workflows/ci.yml   
 │
-├── pipeline/                  ← Python 3.12, managed with uv. Never deployed.
+├── traveltime-precomputation/                  ← Python 3.12, managed with uv. Never deployed.
 │   ├── pyproject.toml
 │   ├── config.py              ← ALL constants live here (grid size, departure window, …)
 │   ├── grid.py                ← build square grid, clip to land, cell↔coordinate math
-│   ├── network.py             ← r5py wrapper: inputs in, TransportNetwork out
+│   ├── network.py             ← r5py wrapper, inputs in, TransportNetwork out
 │   ├── matrix.py              ← run the travel-time matrix for a set of origins
 │   ├── pack.py                ← matrix rows → per-origin .bin files + meta.json
 │   ├── compress_cells.py      ← gzip output/cells/ into a staged upload set
@@ -68,14 +68,14 @@ singapore-travel-time-map/
 │   ├── upload_common.py       ← .env, manifest, and size-limit helpers
 │   ├── run.py                 ← orchestrator: grid → network → matrix → pack
 │   ├── input/                 ← downloaded .pbf + GTFS feed release (gitignored)
-│   └── output/                ← raw .bin cells, staged gzip cells, meta.json (gitignored)
+│   └── output/                ← computed raw .bin cells, staged gzip cells, meta.json (gitignored)
 │
-└── web/                       ← Vite + React + TypeScript. Deployed to Vercel.
+└── web/                       ← Vite + React + TypeScript.
     ├── package.json
     ├── index.html
     └── src/
         ├── main.tsx
-        ├── App.tsx            ← wiring only: state + composition, no logic
+        ├── App.tsx            ← root
         ├── lib/               ← pure logic, no React, unit-testable
         │   ├── grid.ts        ← coordinate↔cell math (driven by meta.json)
         │   ├── data.ts        ← fetch + decode meta.json and .bin files
@@ -95,13 +95,13 @@ Rules that keep this honest:
 
 - `lib/` never imports from `components/`; `components/` never fetch — data flows in as props. `App.tsx` is the only place they meet.
 - No file should need scrolling to understand. If one does, it's doing two jobs — split it.
-- The pipeline and web app **never import each other's code**. Their only shared knowledge is the data contract below, and the web side learns everything variable from `meta.json` at runtime.
+- The precomputation and the web app **never import each other's code**. Their only shared knowledge is the data contract below, and the web side learns everything variable from `meta.json` at runtime.
 
 ---
 
-## 3. Data Contract (the seam between pipeline and web)
+## 3. Data Contract (the seam between the precomputation and the web app)
 
-Everything the pipeline publishes lives under a versioned prefix in R2:
+Everything the precomputation publishes lives under a versioned prefix in R2:
 
 ```
 https://<data-host>/v1/meta.json
@@ -112,7 +112,7 @@ Bump `/v1/` → `/v2/` only if the format changes incompatibly; a data refresh w
 
 ### 3.1 `meta.json`
 
-Written once per pipeline run. The web app reads this first and derives *all* grid math from it — grid constants are defined here and nowhere else (DRY across the language boundary).
+Written once per precomputation run. The web app reads this first and derives *all* grid math from it — grid constants are defined here and nowhere else (DRY across the language boundary).
 
 ```json
 {
@@ -151,30 +151,30 @@ That's the entire format.
 
 ---
 
-## 4. Pipeline Spec
+## 4. Precomputation Spec
 
-### Inputs (downloaded into `pipeline/input/`, gitignored, pinned by URL + date in `config.py`)
+### Inputs (downloaded into `traveltime-precomputation/input/`, gitignored, pinned by URL + date in `config.py`)
 
 | Input | Source | Notes |
 |---|---|---|
 | Walking network | [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) (`Singapore.osm.pbf`, ~37 MB, refreshed weekly) | Pre-cropped to Singapore — no `osmium` step. Fallback if BBBike disappears: Geofabrik `malaysia-singapore-brunei` + crop |
-| Transit schedules | [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) release asset, pinned by tag | Our own feed, built from LTA/operator primary data (the community feed we started with proved structurally broken). Sources, method, and validation gates are documented in that repo. Contract here is just the file `pipeline/input/singapore-gtfs.zip` |
+| Transit schedules | [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) release asset, pinned by tag | Our own feed, built from LTA/operator primary data (the community feed we started with proved structurally broken). Sources, method, and validation gates are documented in that repo. Contract here is just the file `traveltime-precomputation/input/singapore-gtfs.zip` |
 | Land boundary | OneMap / data.gov.sg Singapore boundary polygon | Used by `grid.py` to clip cells to land |
 
 ### GTFS feed (external — [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs))
 
-The feed is built, tested, and released by its own repository; this pipeline only consumes
+The feed is built, tested, and released by its own repository; the precomputation only consumes
 the release asset. Download the **pinned** tag — new feed versions are adopted deliberately,
 never via `latest`:
 
 ```sh
 gh release download v2026-07-06 -R Vorld/singapore-gtfs \
-  -p singapore-gtfs.zip -O pipeline/input/singapore-gtfs.zip
+  -p singapore-gtfs.zip -O traveltime-precomputation/input/singapore-gtfs.zip
 ```
 
 **The feed is taken as ground truth.** All schedule validation — structural gates, the
 MobilityData validator, model tests against measured journey times — happens in the feed
-repo before a release is cut; this pipeline does not re-validate it. When adopting a new
+repo before a release is cut; the precomputation does not re-validate it. When adopting a new
 release, update the pinned tag above and eyeball an M1 spike from a familiar origin
 before committing to a full matrix run.
 
@@ -204,10 +204,10 @@ before committing to a full matrix run.
 
 ### Runbook — full dataset run
 
-Requires uv and Java 21 (a local JDK in `pipeline/.jdk/` works):
+Requires uv and Java 21 (a local JDK in `traveltime-precomputation/.jdk/` works):
 
 ```sh
-cd pipeline
+cd traveltime-precomputation
 export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
 
 uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
@@ -250,7 +250,7 @@ UPLOAD_ALLOW_OVER_LIMIT=0
 ```
 
 ```sh
-cd pipeline
+cd traveltime-precomputation
 uv run python compress_cells.py   # gzip output/cells/ into output/cells-gz-l3/, print total size
 uv run python upload.py           # upload staged cells first, then meta.json last
 ```
@@ -298,15 +298,15 @@ Maps 1:1 to PRD §11 screens. All user-facing copy follows PRD §10 — "reachab
 |---|---|---|
 | Web app | Vercel Hobby — auto-deploy `main` to production, preview deploy per PR | Free |
 | Grid data (~0.5–1 GB) | Cloudflare R2, public bucket, CORS `GET` from app origins | Free tier: 10 GB storage, **zero egress fees** |
-| Data uploads | `pipeline/compress_cells.py`, then `pipeline/upload.py` from your machine | Free |
+| Data uploads | `traveltime-precomputation/compress_cells.py`, then `traveltime-precomputation/upload.py` from your machine | Free |
 
 The web app reads the data base URL from `VITE_DATA_BASE_URL` (Vercel env var), so previews and production can point at the same `/v1/` data, and a future `/v2/` cutover is a one-variable change.
 
 **Flags you asked to keep on record:**
 
 1. **Vercel works precisely because the data never touches it.** Bundling ~1 GB into a Vercel deployment would blow Hobby-tier deployment limits and slow every deploy. The R2 split is load-bearing — keep it.
-2. **The Python/Java pipeline never deploys anywhere.** It needs Java 21 + Python 3.12 on your machine and Vercel never sees it. There is no "run Python on Vercel" problem because nothing ever asks Vercel to run Python.
-3. **Data artifacts stay out of git.** `pipeline/input/` and `pipeline/output/` are gitignored; reproducibility comes from pinned inputs + `config.py`, not committed binaries.
+2. **The Python/Java precomputation never deploys anywhere.** It needs Java 21 + Python 3.12 on your machine and Vercel never sees it. There is no "run Python on Vercel" problem because nothing ever asks Vercel to run Python.
+3. **Data artifacts stay out of git.** `traveltime-precomputation/input/` and `traveltime-precomputation/output/` are gitignored; reproducibility comes from pinned inputs + `config.py`, not committed binaries.
 4. Vercel Hobby is licensed for **non-commercial** use — fine for this product as scoped in the PRD. Revisit only if it ever monetizes.
 
 ---
@@ -316,7 +316,7 @@ The web app reads the data base URL from `VITE_DATA_BASE_URL` (Vercel env var), 
 Lightweight, solo-dev shaped:
 
 - **Issue → branch → PR → merge to `main`.** Issues are milestone-sized (see §8), not micro-tasks. One concern per PR; small diffs.
-- **CI on every PR** (GitHub Actions): `web/` — `tsc --noEmit`, `eslint`, `vite build`; `pipeline/` — `ruff check`. Vercel posts a preview URL on each PR.
+- **CI on every PR** (GitHub Actions): `web/` — `tsc --noEmit`, `eslint`, `vite build`; `traveltime-precomputation/` — `ruff check`. Vercel posts a preview URL on each PR.
 - **Every PR is reviewed by Venu before merge.** Green CI is necessary but not sufficient — no auto-merge, and no one merges on his behalf. He reviews the diff and the Vercel preview, then merges himself (merge commit or rebase, never squash — §7 commits).
 - `main` is always deployable; production deploys automatically on merge.
 
@@ -326,7 +326,7 @@ Issues and PRs are coarse; **commits are the fine-grained history.** Commit at e
 
 - **Format (enforced):** `type(scope): imperative summary` per [Conventional Commits 1.0.0](https://www.conventionalcommits.org).
   - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
-  - Scopes match the repo layout: `pipeline`, `web`, `data`, `ci`, `docs` — e.g. `feat(web): snap tapped point to nearest land cell`, `feat(pipeline): pack matrix batches into per-origin .bin files`.
+  - Scopes match the repo layout: `traveltime-precomputation`, `web`, `data`, `ci`, `docs` — e.g. `feat(web): snap tapped point to nearest land cell`, `feat(traveltime-precomputation): pack matrix batches into per-origin .bin files`.
   - Breaking data-contract changes (anything that would bump `/v1/`) use `!`: `feat(data)!: add header block to .bin format`.
 - **Enforcement, kept lightweight:** a `commit-msg` hook via a small validator (e.g. `commitlint` with the conventional config) wired up in M0, plus the same check in CI over the PR's commits. No emoji, no `wip`, no `misc fixes` — if a commit is hard to name with one type and scope, it's two commits.
 - **Small means:** each commit builds/lints on its own and does one nameable thing. **Merge PRs with a merge commit or rebase — no squash**, otherwise the small-commit history is destroyed at the moment it becomes permanent.
@@ -337,8 +337,8 @@ Issues and PRs are coarse; **commits are the fine-grained history.** Commit at e
 
 Each milestone = one GitHub issue, done in order. M1 gates everything: it validates data quality before any large spend of compute or frontend effort.
 
-- **M0 — Bootstrap.** `git init`, GitHub repo, monorepo scaffold (`pipeline/` via uv, `web/` via `create-vite`), `.gitignore`, CI workflow, commit-msg hook + CI check for Conventional Commits (§7), Vercel project connected. Deploys a placeholder page.
-- **M1 — Pipeline spike (the go/no-go).** Coarse grid (~500 m), a handful of origins including your own home, end-to-end through `pack.py`. Render the 45-min result on any throwaway map and eyeball it against lived experience — especially around major interchanges (Jurong East, Dhoby Ghaut), where GTFS stop placement can make transfers look too fast. Fix data issues (e.g. `transfers.txt` minimums) *here*, cheaply.
+- **M0 — Bootstrap.** `git init`, GitHub repo, monorepo scaffold (`traveltime-precomputation/` via uv, `web/` via `create-vite`), `.gitignore`, CI workflow, commit-msg hook + CI check for Conventional Commits (§7), Vercel project connected. Deploys a placeholder page.
+- **M1 — Precomputation spike (the go/no-go).** Coarse grid (~500 m), a handful of origins including your own home, end-to-end through `pack.py`. Render the 45-min result on any throwaway map and eyeball it against lived experience — especially around major interchanges (Jurong East, Dhoby Ghaut), where GTFS stop placement can make transfers look too fast. Fix data issues (e.g. `transfers.txt` minimums) *here*, cheaply.
 - **M2 — Full data run.** Target resolution (`CELL_SIZE_M = 160`), full matrix in resumable batches, pack, precompress, R2 bucket setup, upload. Output: live `meta.json` + `cells/*.bin` on R2.
 - **M3 — Core map experience.** MapView with OneMap tiles, tap-to-select home, snap + fetch + decode, time slider, boundary rendering. This is the PRD's core loop working end-to-end against real R2 data.
 - **M4 — Location inputs + states.** OneMap search box (address/postal code), browser geolocation, empty state, error state, all PRD §10 copy.
@@ -351,7 +351,7 @@ Deferred by design (PRD §6): heatmap mode (the `.bin` grid already contains it 
 
 ## 9. Verification
 
-- **Pipeline unit checks:** `grid.py` coordinate↔cell round-trip; `pack.py` pack→unpack identity; a known short trip (e.g. two adjacent MRT stations) lands in a plausible minute range.
+- **Precomputation unit checks:** `grid.py` coordinate↔cell round-trip; `pack.py` pack→unpack identity; a known short trip (e.g. two adjacent MRT stations) lands in a plausible minute range.
 - **M1 eyeball test** (the important one): does the 45-minute area from your own home match reality? Too generous → transfer times too optimistic; holes/artifacts → stop-linking or land-clipping bugs.
 - **Web smoke test (manual, per PR preview):** select a known origin → boundary appears; drag slider → boundary grows/shrinks instantly with no network requests (check devtools); open the share URL in a private window → identical view; click the sea → error state with PRD copy.
 - **`lib/` unit tests** (vitest): `grid.ts` snapping (including nearest-*land*-cell), `url.ts` round-trip, `contour.ts` on a tiny synthetic grid.

@@ -1,4 +1,4 @@
-"""Checkpoint helpers for resumable per-origin pipeline output."""
+"""Checkpoint helpers for resumable per-origin precomputation output."""
 
 from collections.abc import Iterable
 from pathlib import Path

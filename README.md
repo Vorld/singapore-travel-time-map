@@ -26,7 +26,7 @@ methods, and assumptions are documented there).
 ## Repository layout
 
 - `web/` — the app (Vite + React + TypeScript, MapLibre + OneMap tiles)
-- `pipeline/` — travel-time precomputation using Python + r5py, runs locally, with tooling to upload to Cloudflare R2
+- `traveltime-precomputation/` — travel-time precomputation using Python + r5py, runs locally, with tooling to upload to Cloudflare R2
 - `scripts/` — dev stuff
 
 ## Development
@@ -52,21 +52,21 @@ The app reads its dataset from `VITE_DATA_BASE_URL`. For local dev, you may gene
 it into `web/public/data/`:
 
 ```sh
-(cd pipeline && uv run python run.py --cell-size 500) 
-mkdir -p web/public/data && cp -r pipeline/output/* web/public/data/
+(cd traveltime-precomputation && uv run python run.py --cell-size 500) 
+mkdir -p web/public/data && cp -r traveltime-precomputation/output/* web/public/data/
 ```
 
 Production sets `VITE_DATA_BASE_URL` to the R2 public URL.
 
-Pipeline — requires [uv](https://docs.astral.sh/uv/) and Java 21; inputs
-(gitignored) go in `pipeline/input/`:
+Precomputation — requires [uv](https://docs.astral.sh/uv/) and Java 21; inputs
+(gitignored) go in `traveltime-precomputation/input/`:
 
 - `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
 - `singapore-gtfs.zip` — the pinned [singapore-gtfs release](https://github.com/Vorld/singapore-gtfs/releases):
-  `gh release download v2026-07-06 -R Vorld/singapore-gtfs -p singapore-gtfs.zip -O pipeline/input/singapore-gtfs.zip`
+  `gh release download v2026-07-06 -R Vorld/singapore-gtfs -p singapore-gtfs.zip -O traveltime-precomputation/input/singapore-gtfs.zip`
 
 ```sh
-cd pipeline
+cd traveltime-precomputation
 uv sync
 uv run ruff check .
 uv run pytest

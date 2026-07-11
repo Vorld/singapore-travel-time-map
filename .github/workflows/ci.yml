@@ -23,11 +23,11 @@ jobs:
       - run: npm test
       - run: npm run build # runs tsc -b, then vite build
 
-  pipeline:
+  traveltime-precomputation:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: pipeline
+        working-directory: traveltime-precomputation
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

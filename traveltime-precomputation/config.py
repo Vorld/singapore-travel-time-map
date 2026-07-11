@@ -1,7 +1,7 @@
-"""All pipeline knobs. Nothing elsewhere in the pipeline hardcodes a parameter.
+"""All precomputation knobs. Nothing else in the precomputation code hardcodes a parameter.
 
 Values per IMPLEMENTATION.md §4. Changing resolution or the departure window
-means editing this file and re-running the pipeline — nothing else.
+means editing this file and re-running the precomputation — nothing else.
 """
 
 from datetime import date, time
