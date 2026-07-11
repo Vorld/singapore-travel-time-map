@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for the map
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like the map to do, and what would you use it for?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds today
+      description: How do you (or would you) get at this today, if at all?

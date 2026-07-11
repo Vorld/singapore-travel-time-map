@@ -91,6 +91,13 @@ uv run pytest
 Full-run and R2-publishing runbooks can be found in
 [IMPLEMENTATION.md §4](IMPLEMENTATION.md).
 
+## Feedback
+
+Something broken, or a travel time that doesn't match reality? [Open an
+issue](../../issues/new/choose) — and paste the map URL from your address bar,
+it captures exactly what you were looking at. See
+[CONTRIBUTING.md](CONTRIBUTING.md) if you'd like to help with code.
+
 ## Data & attribution
 
 - Map tiles and geocoding: [OneMap](https://www.onemap.gov.sg) © Singapore Land
