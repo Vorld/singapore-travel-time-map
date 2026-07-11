@@ -290,7 +290,7 @@ Answers:
 > How long does it take to get to different parts of Singapore?
 
 Heatmap mode is optional and does not replace the simple boundary experience.
-The toggle must stay a single, obvious control; switching views should not
+The toggle must stay a single, obvious control. Switching views should not
 lose the selected location or travel time.
 
 ## 19. Multiple Starting Points (Shipped)

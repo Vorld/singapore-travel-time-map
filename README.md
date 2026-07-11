@@ -12,15 +12,27 @@ shareable URL.
 
 ## Why I made this
 
-I cam across
+I came across this [Transit Time Cartogram for the New York City Subway](https://castrio.me/nyc/) made by Anthony Castrio. I realised three things:
+
+1) A place that looks far distance-wise may actually be convenient by public transport. 
+2) A place that looks nearby may actually be inconvenient due to poor connectivity.
+3) Nothing like it exists for Singapore today. The closest I found was [Isochronic Singapore](https://medium.com/@yinshanyang/isochronic-singapore-a-gentle-introduction-to-isochrone-maps-9cceebc72f60) from 2017, and its demo is long gone.  
+
+A little bit of research later, I concluded that the data necessary for this project was out there and I decided to make it myself.
+
+I hope this app gives you a way to:
+
+1) See what's actually reachable from where you stay, in time rather than distance.
+2) Evaluate how well-connected an address really is, and whether it will get you where you want to be in good time.
+3) Find spots everyone can reach, so you and your friends can explore more places than just going to Bugis all the time.
 
 ## How it works
 
-Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other using a search algorithm known as ___. Each origin's results are packed into a tiny binary file, and published as static objects. The web app is a static
-site that fetches this one ~30 KB file each time the user clicks a starting point. 
+Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other using a search algorithm called [RAPTOR](https://github.com/conveyal/r5). Each origin's results are packed into a tiny binary file and published as static objects. The web app is a static
+site that fetches this one ~30 KB file each time the user clicks a starting point.
 
-The transit schedules used for computing this information come from a [GTFS](https://gtfs.org/getting-started/what-is-gtfs/) feed I built from LTA and operator
-primary data and is maintained as its own open project:
+The transit schedules used in this computation come from a [GTFS](https://gtfs.org/getting-started/what-is-gtfs/) feed I built from LTA and operator
+primary data, maintained as its own open project:
 [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) (all sources,
 methods, and assumptions are documented there).
 
@@ -56,13 +68,13 @@ The app reads its dataset from `VITE_DATA_BASE_URL`. For local dev, you may gene
 it into `web/public/data/`:
 
 ```sh
-(cd traveltime-precomputation && uv run python run.py --cell-size 500) 
+(cd traveltime-precomputation && uv run python run.py --cell-size 500)
 mkdir -p web/public/data && cp -r traveltime-precomputation/output/* web/public/data/
 ```
 
 Production sets `VITE_DATA_BASE_URL` to the R2 public URL.
 
-Precomputation — requires [uv](https://docs.astral.sh/uv/) and Java 21; inputs
+The precomputation needs [uv](https://docs.astral.sh/uv/) and Java 21. Inputs
 (gitignored) go in `traveltime-precomputation/input/`:
 
 - `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
@@ -90,4 +102,4 @@ Full-run and R2-publishing runbooks can be found in
   contributors
 
 Travel times are modeled estimates for a typical weekday. This is an unofficial
-project, not endorsed by LTA or any transport operator. 
+project, not endorsed by LTA or any transport operator.

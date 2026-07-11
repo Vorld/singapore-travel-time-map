@@ -7,7 +7,7 @@
 The system has two halves that share only a data contract (§3):
 
 ```
-OFFLINE (run occasionally, on your machine)
+OFFLINE
 ────────────────────────────────────────────────────────────────
 GTFS feed release (singapore-gtfs) ───┐   (separate repo)
                                       ├─► r5py builds multimodal network
@@ -25,7 +25,7 @@ BBBike OSM .pbf (walking paths) ──────┘        │
                                                ▼
                     upload to Cloudflare R2  (/v1/…)
 
-ONLINE (static site)
+ONLINE
 ────────────────────────────────────────────────────────────────
 Vercel serves the web app (Vite + React + TS, MapLibre + OneMap tiles)
         │
@@ -40,7 +40,7 @@ slider re-thresholds the in-memory grid → marching squares → boundary polygo
 * No server computes anything at request time 
 * The web app is static files and the travel-time data is static files. 
 
-This is what makes the product cheap (free hosting), fast (the slider never needs to recalculate or fetch), and trivially shareable (allV state fits in a URL).
+This is what makes the product cheap (free hosting), fast (the slider never needs to recalculate or fetch), and trivially shareable (all state fits in a URL).
 
 ---
 
@@ -50,40 +50,40 @@ One repository, two independent projects plus docs:
 
 ```
 singapore-travel-time-map/
-├── PRD.md                     ← product requirements (non-technical)
-├── IMPLEMENTATION.md          ← this file: the technical design
-├── README.md                  
-├── .gitignore                 
-├── .github/workflows/ci.yml   
+├── PRD.md                     ← the product spec, nothing technical
+├── IMPLEMENTATION.md          ← this file
+├── README.md
+├── .gitignore
+├── .github/workflows/ci.yml   ← lint + test + build on every PR
 │
-├── traveltime-precomputation/                  ← Python 3.12, managed with uv. Never deployed.
+├── traveltime-precomputation/ ← Python 3.12, runs locally, never deployed
 │   ├── pyproject.toml
-│   ├── config.py              ← ALL constants live here (grid size, departure window, …)
-│   ├── grid.py                ← build square grid, clip to land, cell↔coordinate math
-│   ├── network.py             ← r5py wrapper, inputs in, TransportNetwork out
-│   ├── matrix.py              ← run the travel-time matrix for a set of origins
-│   ├── pack.py                ← matrix rows → per-origin .bin files + meta.json
-│   ├── compress_cells.py      ← gzip output/cells/ into a staged upload set
-│   ├── upload.py              ← publish staged gzip cells + meta.json to R2
-│   ├── upload_common.py       ← .env, manifest, and size-limit helpers
-│   ├── run.py                 ← orchestrator: grid → network → matrix → pack
-│   ├── input/                 ← downloaded .pbf + GTFS feed release (gitignored)
-│   └── output/                ← computed raw .bin cells, staged gzip cells, meta.json (gitignored)
+│   ├── config.py              ← set constants here
+│   ├── grid.py                ← builds the grid and clips it to land
+│   ├── network.py             ← wrapper around r5py
+│   ├── matrix.py              ← computes the travel-time matrix
+│   ├── pack.py                ← packs results into per-origin .bin files + meta.json
+│   ├── compress_cells.py      ← gzips the cells ready for upload
+│   ├── upload.py              ← publishes everything to R2
+│   ├── upload_common.py       ← shared upload helpers
+│   ├── run.py                 ← runs the whole thing, start to finish
+│   ├── input/                 ← downloaded inputs (gitignored)
+│   └── output/                ← the computed dataset (gitignored)
 │
-└── web/                       ← Vite + React + TypeScript.
+└── web/                       ← Vite + React + TypeScript
     ├── package.json
     ├── index.html
     └── src/
         ├── main.tsx
-        ├── App.tsx            ← root
-        ├── lib/               ← non-React, unit-testable components
-        │   ├── grid.ts        ← coordinate↔cell math (based on meta.json)
-        │   ├── data.ts        ← fetch + decode meta.json and .bin files
-        │   ├── contour.ts     ← travel-time grid + threshold → GeoJSON polygon
-        │   ├── url.ts         ← app state ↔ URL params (share links)
-        │   └── onemap.ts      ← OneMap search / reverse-geocode client
-        └── components/        ← presentation, one file per concern
-            ├── MapView.tsx    ← MapLibre map, OneMap tiles, marker, boundary layer
+        ├── App.tsx            ← puts everything together
+        ├── lib/               ← plain logic (strictly no React), unit-tested
+        │   ├── grid.ts        ← coordinate to cell math
+        │   ├── data.ts        ← fetches and decodes the dataset
+        │   ├── contour.ts     ← turns travel times into the boundary polygon
+        │   ├── url.ts         ← keeps app state in the URL for sharing
+        │   └── onemap.ts      ← OneMap search client
+        └── components/        
+            ├── MapView.tsx    ← the map itself
             ├── TimeSlider.tsx
             ├── SearchBox.tsx
             ├── SharePanel.tsx
@@ -100,7 +100,7 @@ Rules:
 
 ## 3. Data Contract
 
-Precomputated data is published under a versioned prefix in R2:
+Precomputed data is published under a versioned prefix in R2:
 
 ```
 https://<data-host>/v1/meta.json
@@ -143,9 +143,9 @@ A raw byte array, length = `rows × cols`. Byte at index `i` = median travel tim
 - `0–254` = minutes (values above 150 are clamped during packing; nothing in the UI needs them)
 - `255` = unreachable / not a land cell
 
-The logical file format is in raw bytes, but objects are uploaded pre-gzipped
-with `Content-Encoding: gzip` under the same `.bin` keys. Browsers decompress the gzip, so decode in the browser is still `new Uint8Array(await res.arrayBuffer())`.
-That's the entire format.
+The format is raw bytes. Objects are uploaded pre-gzipped (`Content-Encoding: gzip`)
+under the same `.bin` keys and browsers decompress them transparently, so decode in
+the browser is still `new Uint8Array(await res.arrayBuffer())`. That's the entire format.
 
 ---
 
@@ -186,14 +186,14 @@ Requires uv and Java 21 (a local JDK in `traveltime-precomputation/.jdk/` works)
 cd traveltime-precomputation
 export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
 
-uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
-uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
-uv run python run.py                    # full run (hours); resumable — just rerun if interrupted
-uv run python viz.py <originCellId>     # eyeball map -> output/spike-<id>.html
+uv run python run.py --cell-size 500 --spike-origins   
+uv run python run.py --max-origins 96   # eyeball the output here before the next step
+uv run python run.py                    
+uv run python viz.py <originCellId>     
 ```
 
-The run prints progress + ETA per 500-origin batch. To resume faster with multiple
-workers, stop any existing `run.py` first but do **not** delete `output/cells` — the
+The above run prints progress + ETA per 500-origin batch. To resume faster with multiple
+workers, stop any existing `run.py` first but do **not** delete `output/cells`. The
 parallel runner skips completed origin files and only shards the remaining work:
 
 ```sh
@@ -209,7 +209,7 @@ Each worker writes to the same `output/cells/{originId}.bin` checkpoint format; 
 1. Create an R2 bucket on Cloudflare
 2. Under **R2 → Manage API Tokens** create a token with *Object Read & Write* on that bucket
 3. Enable public access (preferably through custom domain for performance)
-4. Add a CORS policy allowing `GET` from your apps origins. 
+4. Add a CORS policy allowing `GET` from your app's origins.
 5. Add the credentials and set the upload constants in the repo-root `.env`
 
 ```dotenv
@@ -255,7 +255,7 @@ uploads `meta.json` last with a short max-age.
 
 1. **Empty state** — map of Singapore + explanation card + search box (PRD §11.2).
 2. **Set home** by any of: OneMap search (addresses + 6-digit postal codes, via `onemap.ts`), tap on map, or browser geolocation. All three produce `{lat,lng}` — one code path after that.
-3. `grid.ts` snaps `{lat,lng}` to the nearest land cell using `meta.json`, `data.ts` fetches `cells/{cellId}.bin` (~30 KB) and keeps the `Uint8Array` in memory.
+3. `grid.ts` snaps `{lat,lng}` to the nearest land cell using `meta.json`, then `data.ts` fetches `cells/{cellId}.bin` (~30 KB) and keeps the `Uint8Array` in memory.
 4. `contour.ts` thresholds the array at `minutes` and runs marching squares (`d3-contour`) → GeoJSON polygon → `MapView` renders it as a filled layer with a visible outline. 
 5. **Slider change** re-runs step 4 from memory without any fetching (PRD §13 fast interaction). **Home change** re-runs step 3–4 (one new 30 KB fetch).
 6. **Error state** (PRD §11.4) when: point snaps nowhere within a sane radius (e.g. clicked the sea), fetch fails, or cell is unreachable-only.
@@ -264,4 +264,4 @@ uploads `meta.json` last with a short max-age.
 
 - MapLibre GL with OneMap raster tiles (free, Singapore Open Data Licence, attribution required per OneMap terms).
 - Home marker + boundary layer are overlays. Controls: search box (top), time slider (bottom, thumb-reachable), multipoint rail.
----
+
