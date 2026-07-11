@@ -57,11 +57,115 @@ const ONEMAP_STYLE: StyleSpecification = {
   ],
 }
 
-const EMPTY: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
-const EMPTY_FC: FeatureCollection = { type: 'FeatureCollection', features: [] }
+const EMPTY_MULTI_POLYGON: MultiPolygon = { type: 'MultiPolygon', coordinates: [] }
+const EMPTY_FEATURE_COLLECTION: FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [],
+}
 const REACHABLE_FILL_OPACITY = 0.16
 const HEATMAP_FILL_OPACITY = 0.5
 const HEATMAP_FRONTIER_OPACITY = 0.5
+
+function createMap(container: HTMLDivElement): MlMap {
+  const isNarrow = container.clientWidth < 520
+  return new maplibregl.Map({
+    container,
+    style: ONEMAP_STYLE,
+    bounds: SINGAPORE_BOUNDS,
+    fitBoundsOptions: { padding: isNarrow ? MOBILE_FIT_PADDING : 32, maxZoom: 11.2 },
+    minZoom: isNarrow ? 8.5 : 10.4,
+    maxZoom: 18.5,
+    maxBounds: CAMERA_BOUNDS,
+    renderWorldCopies: false,
+    attributionControl: { compact: false },
+  })
+}
+
+function addTravelTimeLayers(map: MlMap, areaColor: string) {
+  map.addSource('reachable', { type: 'geojson', data: EMPTY_MULTI_POLYGON })
+  map.addLayer({
+    id: 'reachable-fill',
+    type: 'fill',
+    source: 'reachable',
+    paint: { 'fill-color': areaColor, 'fill-opacity': REACHABLE_FILL_OPACITY },
+  })
+  map.addLayer({
+    id: 'reachable-line',
+    type: 'line',
+    source: 'reachable',
+    paint: { 'line-color': areaColor, 'line-width': 2, 'line-opacity': 1 },
+  })
+
+  // Heatmap layers sit above the single-area layers. Only one set is visible
+  // at a time, and switching modes does not need JavaScript animation.
+  map.addSource('heatmap', { type: 'geojson', data: EMPTY_FEATURE_COLLECTION })
+  map.addLayer({
+    id: 'heatmap-fill',
+    type: 'fill',
+    source: 'heatmap',
+    layout: { visibility: 'none' },
+    paint: { 'fill-color': ['get', 'color'], 'fill-opacity': HEATMAP_FILL_OPACITY },
+  })
+  map.addSource('heatmap-frontier', { type: 'geojson', data: EMPTY_MULTI_POLYGON })
+  map.addLayer({
+    id: 'heatmap-frontier-line',
+    type: 'line',
+    source: 'heatmap-frontier',
+    layout: { visibility: 'none' },
+    paint: {
+      'line-color': '#101113',
+      'line-width': 1.25,
+      'line-opacity': HEATMAP_FRONTIER_OPACITY,
+    },
+  })
+}
+
+// Check for the source directly rather than isStyleLoaded(). That flag flips
+// false while tiles stream in, whereas the load event only fires once.
+function updateReachableArea(map: MlMap, boundary: MultiPolygon | null) {
+  const setBoundaryData = () => {
+    const source = map.getSource('reachable') as maplibregl.GeoJSONSource | undefined
+    source?.setData(boundary ?? EMPTY_MULTI_POLYGON)
+  }
+
+  if (map.getSource('reachable')) setBoundaryData()
+  else map.once('load', setBoundaryData)
+}
+
+function updateReachableColor(map: MlMap, areaColor: string) {
+  if (!map.getLayer('reachable-fill')) return
+  map.setPaintProperty('reachable-fill', 'fill-color', areaColor)
+  map.setPaintProperty('reachable-line', 'line-color', areaColor)
+}
+
+function updateHeatmap(
+  map: MlMap,
+  heatmap: FeatureCollection | null,
+  frontier: MultiPolygon | null,
+) {
+  const applyHeatmapState = () => {
+    const heatmapSource = map.getSource('heatmap') as maplibregl.GeoJSONSource | undefined
+    const frontierSource = map.getSource('heatmap-frontier') as
+      | maplibregl.GeoJSONSource
+      | undefined
+    if (!heatmapSource || !frontierSource) return
+
+    const heatmapOn = heatmap !== null
+    heatmapSource.setData(heatmap ?? EMPTY_FEATURE_COLLECTION)
+    frontierSource.setData(frontier ?? EMPTY_MULTI_POLYGON)
+    map.setLayoutProperty('heatmap-fill', 'visibility', heatmapOn ? 'visible' : 'none')
+    map.setLayoutProperty(
+      'heatmap-frontier-line',
+      'visibility',
+      heatmapOn ? 'visible' : 'none',
+    )
+    map.setLayoutProperty('reachable-fill', 'visibility', heatmapOn ? 'none' : 'visible')
+    map.setLayoutProperty('reachable-line', 'visibility', heatmapOn ? 'none' : 'visible')
+  }
+
+  if (map.getSource('heatmap')) applyHeatmapState()
+  else map.once('load', applyHeatmapState)
+}
 
 function syncMarkerClasses(
   markers: readonly Marker[],
@@ -75,6 +179,25 @@ function syncMarkerClasses(
     el.classList.toggle('unfocused', !focused)
     el.classList.toggle('neutral', heatmapOn)
   })
+}
+
+function replaceMarkers(
+  map: MlMap,
+  currentMarkers: readonly Marker[],
+  starts: readonly { lat: number; lng: number }[],
+  focusedStartIndex: number | null,
+  heatmapOn: boolean,
+): Marker[] {
+  currentMarkers.forEach((marker) => marker.remove())
+
+  const markers = starts.map((start, index) => {
+    const element = document.createElement('div')
+    element.className = 'start-marker'
+    element.innerHTML = startMarkerSvg(index)
+    return new maplibregl.Marker({ element }).setLngLat([start.lng, start.lat]).addTo(map)
+  })
+  syncMarkerClasses(markers, focusedStartIndex, heatmapOn)
+  return markers
 }
 
 interface Props {
@@ -114,120 +237,41 @@ export function MapView({
   heatmapOnRef.current = heatmap !== null
 
   useEffect(() => {
-    const isNarrow = containerRef.current!.clientWidth < 520
-    const map = new maplibregl.Map({
-      container: containerRef.current!,
-      style: ONEMAP_STYLE,
-      bounds: SINGAPORE_BOUNDS,
-      fitBoundsOptions: { padding: isNarrow ? MOBILE_FIT_PADDING : 32, maxZoom: 11.2 },
-      minZoom: isNarrow ? 8.5 : 10.4,
-      maxZoom: 18.5,
-      maxBounds: CAMERA_BOUNDS,
-      renderWorldCopies: false,
-      attributionControl: { compact: false },
-    })
-    map.on('load', () => {
-      map.addSource('reachable', { type: 'geojson', data: EMPTY })
-      map.addLayer({
-        id: 'reachable-fill',
-        type: 'fill',
-        source: 'reachable',
-        paint: { 'fill-color': colorRef.current, 'fill-opacity': REACHABLE_FILL_OPACITY },
-      })
-      map.addLayer({
-        id: 'reachable-line',
-        type: 'line',
-        source: 'reachable',
-        paint: { 'line-color': colorRef.current, 'line-width': 2, 'line-opacity': 1 },
-      })
-
-      // Heatmap layers sit above the single-area layers; only one set is visible at a
-      // time. No JS animation here: heatmap mode should switch immediately.
-      map.addSource('heatmap', { type: 'geojson', data: EMPTY_FC })
-      map.addLayer({
-        id: 'heatmap-fill',
-        type: 'fill',
-        source: 'heatmap',
-        layout: { visibility: 'none' },
-        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': HEATMAP_FILL_OPACITY },
-      })
-      map.addSource('heatmap-frontier', { type: 'geojson', data: EMPTY })
-      map.addLayer({
-        id: 'heatmap-frontier-line',
-        type: 'line',
-        source: 'heatmap-frontier',
-        layout: { visibility: 'none' },
-        paint: {
-          'line-color': '#101113',
-          'line-width': 1.25,
-          'line-opacity': HEATMAP_FRONTIER_OPACITY,
-        },
-      })
-    })
+    const map = createMap(containerRef.current!)
+    map.on('load', () => addTravelTimeLayers(map, colorRef.current))
     map.on('click', (e) => clickRef.current(e.lngLat.lat, e.lngLat.lng))
     mapRef.current = map
     return () => map.remove()
   }, [])
 
-  // Check for the source/layer directly rather than isStyleLoaded(): that
-  // flag flips false again while tiles stream in, and 'load' only ever fires
-  // once, so a deferred update queued after startup would be dropped.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const apply = () => {
-      const source = map.getSource('reachable') as maplibregl.GeoJSONSource | undefined
-      source?.setData(boundary ?? EMPTY)
-    }
-    if (map.getSource('reachable')) apply()
-    else map.once('load', apply)
+    updateReachableArea(map, boundary)
   }, [boundary])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    if (!map.getLayer('reachable-fill')) return // initial colour is set at layer creation
-    map.setPaintProperty('reachable-fill', 'fill-color', areaColor)
-    map.setPaintProperty('reachable-line', 'line-color', areaColor)
+    updateReachableColor(map, areaColor)
   }, [areaColor])
 
-  // Heatmap data + mode toggle: instant swap between the single reachable area and
-  // the banded field. Guard on getSource for the same reason as the boundary effect above.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const apply = () => {
-      const bands = map.getSource('heatmap') as maplibregl.GeoJSONSource | undefined
-      const edge = map.getSource('heatmap-frontier') as maplibregl.GeoJSONSource | undefined
-      if (!bands || !edge) return
-      const on = heatmap !== null
-      bands.setData(heatmap ?? EMPTY_FC)
-      edge.setData(frontier ?? EMPTY)
-      map.setLayoutProperty('heatmap-fill', 'visibility', on ? 'visible' : 'none')
-      map.setLayoutProperty('heatmap-frontier-line', 'visibility', on ? 'visible' : 'none')
-      map.setLayoutProperty('reachable-fill', 'visibility', on ? 'none' : 'visible')
-      map.setLayoutProperty('reachable-line', 'visibility', on ? 'none' : 'visible')
-    }
-    if (map.getSource('heatmap')) apply()
-    else map.once('load', apply)
+    updateHeatmap(map, heatmap, frontier)
   }, [heatmap, frontier])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    markerRefs.current.forEach((marker) => marker.remove())
-    markerRefs.current = []
-    starts.forEach((start, index) => {
-      const el = document.createElement('div')
-      el.className = 'start-marker'
-      el.innerHTML = startMarkerSvg(index)
-      markerRefs.current.push(
-        new maplibregl.Marker({ element: el })
-        .setLngLat([start.lng, start.lat])
-        .addTo(map)
-      )
-    })
-    syncMarkerClasses(markerRefs.current, focusedStartIndexRef.current, heatmapOnRef.current)
+    markerRefs.current = replaceMarkers(
+      map,
+      markerRefs.current,
+      starts,
+      focusedStartIndexRef.current,
+      heatmapOnRef.current,
+    )
   }, [starts])
 
   // Focus and heatmap mode only affect marker styling. Keep the marker DOM nodes

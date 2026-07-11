@@ -1,0 +1,34 @@
+name: Bug report
+description: Something in the app is broken or misbehaving
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! If the app works fine but a **travel time looks wrong**,
+        use the "Wrong travel time" template instead — it asks the right questions.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what went wrong instead?
+    validations:
+      required: true
+  - type: input
+    id: map-url
+    attributes:
+      label: Map URL
+      description: >-
+        Paste the URL from your address bar. It encodes your starting points and
+        time slider, so I can reproduce exactly what you were looking at.
+      placeholder: https://traveltime.venugopal.net/?...
+  - type: input
+    id: device
+    attributes:
+      label: Device & browser
+      placeholder: e.g. iPhone 15, Safari · Pixel 8, Chrome · Windows 11, Firefox
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots or a screen recording help a lot.

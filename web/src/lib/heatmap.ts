@@ -1,7 +1,6 @@
-// Heatmap view: colour the whole reachable field by travel time, as fine smooth
-// bands (DESIGN-heatmap-multistart.md §2). The ramp anchors ARE the TIME_STOPS
-// (§2.2), so a colour means the same minutes in the slider and on the map. Colours
-// interpolate in OKLab; the legend CSS gradient uses the same space so they match.
+// Heatmap view: colour the whole reachable field with fine, smooth travel-time bands.
+// TIME_STOPS supplies the ramp anchors, so each colour means the same number of
+// minutes in the slider and on the map. The map and legend both interpolate in OKLab.
 
 import type { Feature, FeatureCollection, MultiPolygon as GeoMultiPolygon } from 'geojson'
 import { difference, type MultiPolygon as ClipMultiPolygon } from 'polygon-clipping'

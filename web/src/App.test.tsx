@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Meta } from './lib/data'
+
+const { fetchMetaMock, fetchOriginMock, searchPlacesMock } = vi.hoisted(() => ({
+  fetchMetaMock: vi.fn(),
+  fetchOriginMock: vi.fn(),
+  searchPlacesMock: vi.fn(),
+}))
+
+vi.mock('./lib/data', () => ({
+  UNREACHABLE: 255,
+  fetchMeta: fetchMetaMock,
+  fetchOrigin: fetchOriginMock,
+}))
+
+vi.mock('./lib/onemap', () => ({ searchPlaces: searchPlacesMock }))
+
+vi.mock('./components/MapView', () => ({
+  MapView: ({ onMapClick }: { onMapClick: (lat: number, lng: number) => void }) => (
+    <>
+      <button type="button" aria-label="Test map" onClick={() => onMapClick(1.25, 103.65)}>
+        Map
+      </button>
+      <button
+        type="button"
+        aria-label="Test map east"
+        onClick={() => onMapClick(1.25, 103.75)}
+      >
+        Map east
+      </button>
+    </>
+  ),
+}))
+
+import App from './App'
+
+const META: Meta = {
+  version: 1,
+  generatedAt: '2026-01-01T00:00:00Z',
+  grid: {
+    minLat: 1.2,
+    minLng: 103.6,
+    maxLat: 1.4,
+    maxLng: 103.8,
+    rows: 2,
+    cols: 2,
+    cellSizeMeters: 1000,
+  },
+  validCells: new Uint8Array([0xf0]),
+  params: {},
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((complete) => {
+    resolve = complete
+  })
+  return { promise, resolve }
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+  fetchMetaMock.mockReset()
+  fetchOriginMock.mockReset()
+  searchPlacesMock.mockReset()
+  fetchMetaMock.mockResolvedValue(META)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('App bootstrap', () => {
+  it('shows the empty state without loading an origin when the URL has no map state', async () => {
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Test map' })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(screen.getByText('How far can you go?')).toBeTruthy()
+    expect(fetchMetaMock).toHaveBeenCalledOnce()
+    expect(fetchOriginMock).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('')
+  })
+
+  it('shows a useful error when metadata cannot be loaded', async () => {
+    fetchMetaMock.mockRejectedValueOnce(new Error('network down'))
+
+    render(<App />)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(
+      "We couldn't load the map just now. Check your connection and try again.",
+    )
+    expect(fetchOriginMock).not.toHaveBeenCalled()
+  })
+
+  it('hydrates a start, travel time, and heatmap view from the URL', async () => {
+    window.history.replaceState(null, '', '/?s=1&t=60&view=heat')
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([15, 0, 30, 255]))
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+
+    expect(fetchOriginMock).toHaveBeenCalledWith(1, 4)
+    expect(screen.getByText('60')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Heatmap' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(window.location.search).toBe('?s=1&t=60&view=heat')
+  })
+})
+
+describe('App selection', () => {
+  it('loads a map selection and writes the resulting cell to the URL', async () => {
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
+    render(<App />)
+
+    await waitFor(() => expect(fetchMetaMock).toHaveBeenCalledOnce())
+    await act(async () => {
+      await Promise.resolve()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Test map' }))
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    expect(fetchOriginMock).toHaveBeenCalledWith(0, 4)
+    expect(window.location.search).toBe('?s=0&t=45')
+  })
+
+  it('keeps the newest selection when an earlier request finishes last', async () => {
+    const firstLoad = deferred<Uint8Array>()
+    const secondLoad = deferred<Uint8Array>()
+    fetchOriginMock
+      .mockImplementationOnce(() => firstLoad.promise)
+      .mockImplementationOnce(() => secondLoad.promise)
+    render(<App />)
+
+    await waitFor(() => expect(fetchMetaMock).toHaveBeenCalledOnce())
+    await act(async () => {
+      await Promise.resolve()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Test map' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Test map east' }))
+
+    await act(async () => {
+      secondLoad.resolve(new Uint8Array([15, 0, 30, 255]))
+      await secondLoad.promise
+    })
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    expect(window.location.search).toBe('?s=1&t=45')
+
+    await act(async () => {
+      firstLoad.resolve(new Uint8Array([0, 15, 30, 255]))
+      await firstLoad.promise
+    })
+    expect(window.location.search).toBe('?s=1&t=45')
+    expect(fetchOriginMock).toHaveBeenNthCalledWith(1, 0, 4)
+    expect(fetchOriginMock).toHaveBeenNthCalledWith(2, 1, 4)
+  })
+})

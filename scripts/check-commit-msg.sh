@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validates a commit message file against Conventional Commits (IMPLEMENTATION.md §7).
+# Validates a commit message file against Conventional Commits (conventionalcommits.org).
 # Usage: check-commit-msg.sh <path-to-message-file>
 set -euo pipefail
 

@@ -1,0 +1,44 @@
+name: Wrong travel time
+description: The map says you can (or can't) reach somewhere, and real life disagrees
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Travel times here are modeled estimates for a typical weekday — small differences
+        from a live journey planner are expected. But if something is *clearly* off
+        (a place you commute to daily shown as unreachable, a 20-minute trip shown as an
+        hour), I want to know. Depending on the cause, the fix lands here or in the
+        underlying [singapore-gtfs](https://github.com/Vorld/singapore-gtfs) feed —
+        either way, this is the right place to report it.
+  - type: input
+    id: map-url
+    attributes:
+      label: Map URL
+      description: >-
+        Paste the URL from your address bar — it encodes your starting points and the
+        time slider, which is most of what I need to investigate.
+      placeholder: https://traveltime.venugopal.net/?...
+    validations:
+      required: true
+  - type: input
+    id: journey
+    attributes:
+      label: The journey in question
+      placeholder: e.g. Cantonment MRT → Changi Village
+    validations:
+      required: true
+  - type: input
+    id: shown-vs-actual
+    attributes:
+      label: What the map shows vs. what you'd expect
+      placeholder: e.g. map says unreachable in 45 min; the 196 + EW line does it in ~35
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How do you know?
+      description: >-
+        You make this trip regularly, Google Maps / Citymapper says otherwise, you know
+        the bus route — anything that helps me check.

@@ -1,129 +1,132 @@
 # Singapore Travel Time Map
 
-See where you can travel in Singapore within a chosen amount of time, by public transport and walking.
+**[traveltime.venugopal.net](https://traveltime.venugopal.net/)**
 
-- **What we're building:** [PRD.md](PRD.md)
-- **How it's built:** [IMPLEMENTATION.md](IMPLEMENTATION.md)
+See how far you can get in Singapore by public transport and walking, from any starting
+point, within a chosen amount of time.
 
-## Layout
+Pick where you stay, drag the time slider, and the reachable area draws itself
+on the map. Add more starting points to find where two or more people can meet. Toggle
+the heatmap to see travel times across the whole island at once. Every view is a
+shareable URL.
 
-- `web/` — static frontend (Vite + React + TypeScript), deployed to Vercel
-- `pipeline/` — offline travel-time precomputation (Python + r5py), runs locally, uploads to R2
-- `scripts/` — shared dev tooling
+## Why I made this
 
-## One-time setup after cloning
+I came across this [Transit Time Cartogram for the New York City Subway](https://castrio.me/nyc/) made by Anthony Castrio and *loved* it!
+
+Playing around with it, I realised three things:
+
+1) A place that looks far distance-wise may actually be convenient by public transport. 
+2) A place that looks nearby may actually be inconvenient due to poor connectivity.
+3) Nothing like it exists for Singapore today. The closest I found was [Isochronic Singapore](https://medium.com/@yinshanyang/isochronic-singapore-a-gentle-introduction-to-isochrone-maps-9cceebc72f60) from 2017, and its demo is long gone.  
+
+A little bit of research later, I concluded that the data necessary for this project was out there and I decided to make it myself.
+
+I hope this app gives you a way to:
+
+1) See what's actually reachable from where you stay, in time rather than distance.
+2) Evaluate how well-connected an address really is, and whether it will get you where you want to be in good time.
+3) Find spots everyone can reach, so you and your friends can explore more places than just going to Bugis all the time.
+
+## How it works
+
+Travel times are **precomputed**, routing door-to-door journeys (transit + walking) from each pre-defined cell of Singapore to every other using a search algorithm called [RAPTOR](https://github.com/conveyal/r5). Each origin's results are packed into a tiny binary file and published as static objects. The web app is a static
+site that fetches one ~30 KB file whenever a starting point is selected or repositioned
+through search, a map tap, or geolocation.
+
+The transit schedules used in this computation come from a [GTFS](https://gtfs.org/getting-started/what-is-gtfs/) feed I built from LTA and operator
+primary data, maintained as its own open project:
+[Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs) (all sources,
+methods, and assumptions are documented there).
+
+- **Product requirements:** [PRD.md](PRD.md)
+- **Technical design:** [IMPLEMENTATION.md](IMPLEMENTATION.md)
+
+## Repository layout
+
+- `web/` — the app (Vite + React + TypeScript, MapLibre + OneMap tiles)
+- `traveltime-precomputation/` — travel-time precomputation using Python + r5py, runs locally, with tooling to upload to Cloudflare R2
+- `scripts/` — dev stuff
+
+## Development
+
+One-time setup after cloning:
 
 ```sh
 git config core.hooksPath .githooks   # enforce conventional commits locally
 ```
 
-## Web app
+Web app:
 
 ```sh
 cd web
 npm install
 npm run dev     # local dev server
 npm run lint
-npm run test    # vitest unit tests (lib/)
+npm run test    # Vitest logic and component tests
 npm run build
 ```
 
-The app reads the dataset from `VITE_DATA_BASE_URL` (unset → `/data`, i.e. files in
-`web/public/data/`). For local dev, generate a coarse dataset and copy it in:
+The app reads its dataset from `VITE_DATA_BASE_URL`. For local dev, you may generate a dataset and copy
+it into `web/public/data/`:
 
 ```sh
-(cd pipeline && uv run python run.py --cell-size 500)   # ~20 min, all land origins
-mkdir -p web/public/data && cp -r pipeline/output/* web/public/data/
+(cd traveltime-precomputation && uv run python run.py --cell-size 500)
+mkdir -p web/public/data && cp -r traveltime-precomputation/output/* web/public/data/
 ```
 
-Production (Vercel) sets `VITE_DATA_BASE_URL` to the R2 public URL, e.g.
-`https://<bucket-host>/v1`.
+Production sets `VITE_DATA_BASE_URL` to the R2 public URL.
 
-## Pipeline
+The precomputation needs [uv](https://docs.astral.sh/uv/) and Java 21. Inputs
+(gitignored) go in `traveltime-precomputation/input/`:
 
-Requires [uv](https://docs.astral.sh/uv/) (Python) and Java 21 for r5 (a local JDK in
-`pipeline/.jdk/` works — set `JAVA_HOME` to it before running).
+- `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
+- `singapore-gtfs.zip` — the latest [singapore-gtfs release](https://github.com/Vorld/singapore-gtfs/releases):
+  `gh release download -R Vorld/singapore-gtfs -p singapore-gtfs.zip -O traveltime-precomputation/input/singapore-gtfs.zip`
 
 ```sh
-cd pipeline
+cd traveltime-precomputation
 uv sync
 uv run ruff check .
 uv run pytest
 ```
 
-Inputs (gitignored, ~360 MB total) go in `pipeline/input/`:
+Full-run and R2-publishing runbooks can be found in
+[IMPLEMENTATION.md §4](IMPLEMENTATION.md).
 
-- `singapore.osm.pbf` — [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/)
-- `singapore-gtfs.zip` — built by our GTFS builder from the primary data in
-  `data/raw/` (sources, method, and validation gates: `GTFS-SOURCES.md`)
+## Feedback
 
-```sh
-uv run python run.py --cell-size 500 --spike-origins   # M1 spike (minutes)
-uv run python run.py                                   # full run (hours)
-uv run python viz.py <originCellId>                    # eyeball map -> output/spike-<id>.html
-```
+Something broken, or a travel time that doesn't match reality? [Open an
+issue](../../issues/new/choose) — and paste the map URL from your address bar,
+it captures exactly what you were looking at. See
+[CONTRIBUTING.md](CONTRIBUTING.md) if you'd like to help with code.
 
-### The full M2 run (manual, multi-hour)
+## Data & attribution
 
-```sh
-cd pipeline
-export JAVA_HOME="$(ls -d "$PWD"/.jdk/jdk-21*)"; export PATH="$JAVA_HOME/bin:$PATH"
+- Map tiles and geocoding: [OneMap](https://www.onemap.gov.sg) © Singapore Land
+  Authority — Singapore Open Data Licence
+- Transit data: built from [LTA DataMall](https://datamall.lta.gov.sg) and other
+  sources via
+  [Vorld/singapore-gtfs](https://github.com/Vorld/singapore-gtfs)
+- Walking network: © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  contributors
+- LTA Identity font: [IdentityFont](https://github.com/jglim/IdentityFont), a
+  reconstruction by jglim of the typeface used in Singapore's public transport
+  graphics
 
-uv run python run.py --max-origins 96   # ~2 min benchmark; multiply per-origin time by ~290
-uv run python run.py                    # full run; resumable — just rerun if interrupted
-```
+## License
 
-The run prints progress + ETA per 500-origin batch. Laptop lid open, plugged in.
+Copyright © 2026 Kulkarni Venugopal Vasant.
 
-To resume faster with multiple workers, stop any existing `run.py` process first, but do
-not delete `output/cells`. The parallel runner skips every completed origin file and
-only shards the remaining work:
+Original software source code in this repository is licensed under the
+[GNU Affero General Public License v3.0 only](LICENSE).
 
-```sh
-uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G --dry-run
-uv run python run_parallel.py --workers 8 --max-memory-per-worker 3G
-```
+That license does **not** apply to:
 
-Each worker writes to the same `output/cells/{originId}.bin` checkpoint format. Logs go
-to `output/logs/parallel-worker-*.log`, and rerunning the command resumes safely.
+- font files under `web/public/fonts/`;
+- source inputs under `traveltime-precomputation/input/`; or
+- third-party packages, services, map tiles, and data, which remain governed by
+  their respective terms.
 
-### Compress and upload to R2 (once, after the run)
-
-One-time Cloudflare setup: create an R2 bucket, then under **R2 → Manage API Tokens**
-create a token with *Object Read & Write* on that bucket. Enable public access for the
-bucket (custom domain proxied through Cloudflare is best; the `r2.dev` dev URL works to
-start) and add a CORS policy allowing `GET` from your app origins.
-
-Put credentials and upload knobs in the repo-root `.env` file. Exported environment
-variables still take precedence if you need a one-off override.
-
-```sh
-cd pipeline
-uv run python compress_cells.py   # gzip output/cells/ into output/cells-gz-l3/, print total size
-uv run python upload.py           # upload staged cells first, then meta.json last
-```
-
-Useful `.env` values:
-
-```dotenv
-R2_ACCOUNT_ID=...
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_BUCKET=...
-
-UPLOAD_GZIP_LEVEL=3
-UPLOAD_COMPRESS_WORKERS=32
-UPLOAD_WORKERS=64
-UPLOAD_MAX_GB=10
-UPLOAD_ALLOW_OVER_LIMIT=0
-```
-
-`compress_cells.py` is safe to rerun. It skips fresh staged gzip files, removes staged
-files for deleted source cells, writes a manifest, and aborts if the compressed dataset
-exceeds `UPLOAD_MAX_GB`. Use `uv run python compress_cells.py --force` to recompress
-everything.
-
-`upload.py` requires a fresh compression manifest and refuses to upload if the staged
-files are stale. It keeps the public object names as `v1/cells/{cellId}.bin` while
-uploading gzip bytes with `Content-Encoding: gzip`, so the web app still fetches `.bin`
-files and receives decompressed raw bytes.
+Travel times are modeled estimates for a typical weekday. This is an unofficial
+project, not endorsed by LTA or any transport operator.

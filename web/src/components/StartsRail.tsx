@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { MAX_STARTS, startShapePath } from '../lib/startShapes'
+import { MAX_STARTS } from '../lib/starts'
+import { startShapePath } from '../lib/startShapes'
 
 interface Props {
   count: number

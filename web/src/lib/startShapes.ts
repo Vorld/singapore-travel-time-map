@@ -3,8 +3,6 @@
 // take on distinct silhouettes. The same paths drive the rail chips and the map
 // markers so the bottom bar reads as a legend of the pins on the map.
 
-export const MAX_STARTS = 4
-
 // 24×24 viewBox, centred on (12,12). stroke-linejoin:round softens the corners.
 export const START_SHAPE_PATHS: readonly string[] = [
   // Circle

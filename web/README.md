@@ -1,32 +1,53 @@
-# React + TypeScript + Vite
+# Web app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The user-facing map is a static Vite + React application. It fetches precomputed
+travel-time files in the browser; there is no application backend.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
+npm run lint
+npm run test
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The app reads `meta.json` and origin files from `/data` by default. Set
+`VITE_DATA_BASE_URL` to use a published dataset instead:
+
+```sh
+VITE_DATA_BASE_URL=https://example.com/v1 npm run dev
+```
+
+For local data, place the generated dataset under `public/data/`. See the root
+[README](../README.md#development) for the generation command.
+
+## Code structure
+
+- `src/App.tsx` is the composition root. It connects the reducer, workflow hooks,
+  and visible components without owning their implementation details.
+- `src/lib/` contains framework-free state transitions, geometry, URL handling,
+  dataset decoding, and external-service clients. `appState.ts` is the reducer;
+  `starts.ts` is the shared start model.
+- `src/hooks/` owns React effects and async workflows: bootstrap, start selection,
+  search, derived travel geometry, animation, and URL synchronization.
+- `src/components/` renders state and turns user interaction into callbacks.
+  `MapView` is the imperative adapter around MapLibre.
+
+The main flow is:
+
+1. `useAppBootstrap` loads metadata and restores starts from the URL.
+2. `useStartActions` snaps a map, search, or geolocation selection to the grid and
+   loads its travel-time field.
+3. `appReducer` applies start, status, time, and view transitions.
+4. `useTravelGeometry` derives the reach boundary or heatmap from the loaded fields.
+5. `App` passes that state to `MapView` and the controls; `useUrlSync` keeps the
+   share link current.
+
+## Tests
+
+Vitest covers both framework-free logic and React behavior. Component tests use
+Testing Library with jsdom. Tests construct small in-memory grids and mock network or
+browser boundaries, so they do not require a downloaded travel-time dataset. Tests
+live beside the source they cover.

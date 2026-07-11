@@ -51,7 +51,7 @@ describe('snapToValidCell', () => {
 
   it('snaps to the nearest valid neighbour when the hit cell is sea', () => {
     const c = centroid(g, 617)
-    // 618 = one column east; 660 would be 1 row+ away
+    // 618 = one column east; 700 is several rows/columns away
     expect(snapToValidCell(g, bitmapWith(618, 700), c.lat, c.lng)).toBe(618)
   })
 

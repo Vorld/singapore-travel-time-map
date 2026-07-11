@@ -2,13 +2,13 @@
 
 # Singapore Travel Time Map
 
-## 1. Product Summary
+## 1. Product
 
-Singapore Travel Time Map is a simple map-based tool that helps users understand where they can travel within a selected amount of time from where they live.
+Singapore Travel Time Map is a simple tool that helps users understand where they can travel within a selected amount of time from where they live.
 
 A user enters or selects their home location, chooses a travel-time limit, and sees the reachable area on a map.
 
-The product is designed to answer one question:
+The product is designed to answer one simple question, and to do it well:
 
 > Where can I get to in Singapore within this amount of time?
 
@@ -35,6 +35,8 @@ People living in Singapore who want to understand how accessible different parts
 * New residents unfamiliar with Singapore
 * Renters evaluating housing locations
 * People comparing neighborhoods based on travel convenience
+* Property agents researching property convenience
+* Urban planners understanding reachability with the current transport network.
 
 ## 5. Core User Problem
 
@@ -42,11 +44,11 @@ People often think about location in terms of physical distance, but what matter
 
 A place that looks far on a normal map may be convenient by public transport. A place that looks nearby may be inconvenient due to poor connectivity.
 
-Users need a simple way to see what areas are realistically reachable from where they live.
+Users need a simple way to see what areas are realistically reachable from where they live. 
 
 ## 6. Product Scope
 
-### In Scope for MVP
+### In Scope
 
 The MVP includes:
 
@@ -57,20 +59,24 @@ The MVP includes:
 * A shareable map link
 * Mobile-friendly usage
 
-### Out of Scope for MVP
+Shipped after the MVP (see §18–19):
 
-The MVP does not include:
+* A heatmap view showing travel times across the whole island
+* Multiple starting points with a shared reachable area
+
+### Out of Scope
+
+The product does not include:
 
 * Turn-by-turn directions
 * Route planning
 * Fare calculation
 * Real-time travel disruptions
 * Bus arrival times
-* Multiple saved locations
+* Saved locations
 * User accounts
 * Login
-* Commute comparisons
-* Heatmap mode
+* Side-by-side commute comparisons
 * Advanced filters
 * Real estate listings
 * Recommendation engine
@@ -99,20 +105,14 @@ The selected location should be clearly shown on the map.
 
 ### 8.2 Travel-Time Limit
 
-The user should be able to choose a travel-time limit.
-
-Recommended values:
+The user should be able to choose a travel-time limit in 15 minute intervals:
 
 * 15 minutes
 * 30 minutes
-* 45 minutes
+* 45 minutes (Default)
 * 60 minutes
 * 75 minutes
 * 90 minutes
-
-Default value:
-
-* 45 minutes
 
 ## 9. Main Output
 
@@ -234,8 +234,7 @@ The map should be the main interface. Controls should support the map, not compe
 
 The app should not become a route planner. It should not try to answer every transport question.
 
-
-### 15.5 Make Sharing Frictionless
+### 15.4 Make Sharing Frictionless
 
 Users should be able to share a result without logging in or saving anything manually.
 
@@ -274,13 +273,11 @@ The MVP is successful if users can:
 * Error rate when selecting a location
 * Mobile completion rate
 
-## 18. Future Extension: Heatmap Mode
+## 18. Heatmap Mode (Shipped)
 
-Heatmap mode is not part of the MVP.
+Users can toggle between two views of the same result.
 
-In a future version, users may toggle from boundary mode to heatmap mode.
-
-### Boundary Mode
+### Boundary Mode (default)
 
 Answers:
 
@@ -292,20 +289,25 @@ Answers:
 
 > How long does it take to get to different parts of Singapore?
 
-Heatmap mode should remain optional and should not replace the simple boundary experience.
+Heatmap mode is optional and does not replace the simple boundary experience.
+The toggle must stay a single, obvious control. Switching views should not
+lose the selected location or travel time.
 
-## 19. Future Extension: Comparison/Multi-Location Mode
+## 19. Multiple Starting Points (Shipped)
 
-A future version may allow users to input two or more locations.
+Users can add more than one starting point. The map then shows the area
+reachable from **every** starting point within the selected time.
 
 Example use cases:
 
-* Compare commute access from different homes
-* Allow people to find overlaps in travel times from their respective locations to find meeting locations
+* Two friends finding where they can meet within 45 minutes of both homes
+* A couple looking for a neighbourhood convenient to both workplaces
 
-This is not part of the MVP.
+Adding people should feel as simple as setting the first location. A shared
+link preserves all starting points and the selected time. The single-start
+experience remains the default and must stay as simple as before.
 
-## 21. MVP Definition
+## 20. MVP Definition
 
 The first version should be limited to:
 
