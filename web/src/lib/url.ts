@@ -1,4 +1,5 @@
 import { TIME_STOPS } from './timeStops'
+import { MAX_STARTS } from './starts'
 
 export type UrlView = 'reach' | 'heatmap'
 
@@ -10,8 +11,6 @@ export interface ParsedUrlState {
 }
 
 const DEFAULT_MINUTES = 45
-const MAX_STARTS = 4
-
 function normalizedMinutes(raw: string | null): number {
   const value = Number(raw)
   return TIME_STOPS.some((stop) => stop.minutes === value) ? value : DEFAULT_MINUTES

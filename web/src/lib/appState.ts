@@ -1,0 +1,149 @@
+import { MAX_STARTS, type Start } from './starts'
+import type { UrlView } from './url'
+
+export type Status = 'idle' | 'loading' | 'ready' | 'error'
+
+export interface AppState {
+  starts: Start[]
+  focusedIndex: number
+  placingIndex: number | null
+  loadingStartIndex: number | null
+  status: Status
+  error: string
+  minutes: number
+  view: UrlView
+}
+
+export type AppAction =
+  | { type: 'bootstrapStarted'; minutes: number; view: UrlView }
+  | { type: 'bootstrapSucceeded'; starts: Start[] }
+  | { type: 'startLoadStarted'; index: number }
+  | { type: 'startLoadSucceeded'; index: number; start: Start }
+  | { type: 'selectionFailed'; message: string }
+  | { type: 'reportError'; message: string }
+  | { type: 'addStart' }
+  | { type: 'focusStart'; index: number }
+  | { type: 'removeStart'; index: number }
+  | { type: 'setMinutes'; minutes: number }
+  | { type: 'toggleView' }
+
+export const INITIAL_APP_STATE: AppState = {
+  starts: [],
+  focusedIndex: 0,
+  placingIndex: null,
+  loadingStartIndex: null,
+  status: 'idle',
+  error: '',
+  minutes: 45,
+  view: 'reach',
+}
+
+export function appReducer(state: AppState, action: AppAction): AppState {
+  switch (action.type) {
+    case 'bootstrapStarted':
+      return {
+        ...state,
+        minutes: action.minutes,
+        view: action.view,
+        status: 'loading',
+        error: '',
+      }
+    case 'bootstrapSucceeded':
+      return finishBootstrap(state, action.starts)
+    case 'startLoadStarted':
+      return { ...state, loadingStartIndex: action.index, status: 'loading', error: '' }
+    case 'startLoadSucceeded':
+      return finishStartLoad(state, action.index, action.start)
+    case 'selectionFailed':
+      return {
+        ...state,
+        placingIndex: null,
+        loadingStartIndex: null,
+        status: 'error',
+        error: action.message,
+      }
+    case 'reportError':
+      return { ...state, status: 'error', error: action.message }
+    case 'addStart':
+      return beginAddingStart(state)
+    case 'focusStart':
+      return focusStart(state, action.index)
+    case 'removeStart':
+      return removeStart(state, action.index)
+    case 'setMinutes':
+      return { ...state, minutes: action.minutes }
+    case 'toggleView':
+      if (state.starts.length >= 2) return state
+      return { ...state, view: state.view === 'heatmap' ? 'reach' : 'heatmap' }
+  }
+}
+
+function finishBootstrap(state: AppState, starts: Start[]): AppState {
+  return {
+    ...state,
+    starts,
+    focusedIndex: 0,
+    placingIndex: null,
+    loadingStartIndex: null,
+    status: starts.length === 0 ? 'idle' : 'ready',
+    error: '',
+    view: starts.length >= 2 ? 'reach' : state.view,
+  }
+}
+
+function finishStartLoad(state: AppState, index: number, start: Start): AppState {
+  const starts = state.starts.slice()
+  if (index >= starts.length) starts.push(start)
+  else starts[index] = start
+  return {
+    ...state,
+    starts,
+    focusedIndex: index,
+    placingIndex: null,
+    loadingStartIndex: null,
+    status: 'ready',
+    error: '',
+    view: index > 0 ? 'reach' : state.view,
+  }
+}
+
+function beginAddingStart(state: AppState): AppState {
+  if (state.starts.length >= MAX_STARTS) return state
+  const index = state.starts.length
+  return {
+    ...state,
+    focusedIndex: index,
+    placingIndex: index,
+    loadingStartIndex: null,
+    status: index === 0 ? 'idle' : 'ready',
+    error: '',
+    view: 'reach',
+  }
+}
+
+function focusStart(state: AppState, index: number): AppState {
+  if (index < 0 || index >= state.starts.length) return state
+  return {
+    ...state,
+    focusedIndex: index,
+    placingIndex: null,
+    loadingStartIndex: null,
+    status: 'ready',
+    error: '',
+  }
+}
+
+function removeStart(state: AppState, index: number): AppState {
+  if (index < 0 || index >= state.starts.length) return state
+  const starts = state.starts.filter((_, candidateIndex) => candidateIndex !== index)
+  return {
+    ...state,
+    starts,
+    focusedIndex: starts.length === 0 ? 0 : Math.min(index, starts.length - 1),
+    placingIndex: null,
+    loadingStartIndex: null,
+    status: starts.length === 0 ? 'idle' : 'ready',
+    error: '',
+    view: 'reach',
+  }
+}
