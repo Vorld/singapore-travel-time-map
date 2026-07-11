@@ -16,7 +16,8 @@ belongs.
 ## Contributing code
 
 Dev setup information is in the [README](README.md#development). The technical design
-is in [IMPLEMENTATION.md](IMPLEMENTATION.md). 
+is in [IMPLEMENTATION.md](IMPLEMENTATION.md). Code contributions are submitted under
+the project's [AGPL-3.0-only license](LICENSE).
 
 Before opening a PR:
 

@@ -114,5 +114,21 @@ it captures exactly what you were looking at. See
   reconstruction by jglim of the typeface used in Singapore's public transport
   graphics
 
+## License
+
+Copyright © 2026 Kulkarni Venugopal Vasant.
+
+Original software source code in this repository is licensed under the
+[GNU Affero General Public License v3.0 only](LICENSE).
+
+That license does **not** apply to:
+
+- font files under `web/public/fonts/`;
+- source inputs under `traveltime-precomputation/input/`;
+- generated or published travel-time datasets, including
+  `traveltime-precomputation/output/`, `web/public/data/`, and the R2 dataset; or
+- third-party packages, services, map tiles, and data, which remain governed by
+  their respective terms.
+
 Travel times are modeled estimates for a typical weekday. This is an unofficial
 project, not endorsed by LTA or any transport operator.
