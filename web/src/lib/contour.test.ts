@@ -1,6 +1,27 @@
+import type { MultiPolygon } from 'geojson'
 import { describe, expect, it } from 'vitest'
 import { reachableArea } from './contour'
 import type { GridDef } from './grid'
+
+function ringArea(ring: number[][]): number {
+  let area = 0
+  for (let index = 0; index < ring.length - 1; index++) {
+    const [x1, y1] = ring[index]
+    const [x2, y2] = ring[index + 1]
+    area += x1 * y2 - x2 * y1
+  }
+  return area / 2
+}
+
+function multiPolygonArea(geometry: MultiPolygon): number {
+  return geometry.coordinates.reduce(
+    (total, polygon) =>
+      total +
+      Math.abs(ringArea(polygon[0])) -
+      polygon.slice(1).reduce((sum, hole) => sum + Math.abs(ringArea(hole)), 0),
+    0,
+  )
+}
 
 const g: GridDef = {
   minLat: 0,
@@ -38,9 +59,8 @@ describe('reachableArea', () => {
     times[5] = 10
     times[6] = 40
     times[9] = 70
-    const ringLength = (minutes: number) =>
-      reachableArea(g, times, minutes)!.coordinates[0][0].length
-    expect(ringLength(90)).toBeGreaterThanOrEqual(ringLength(45))
-    expect(ringLength(45)).toBeGreaterThanOrEqual(ringLength(15))
+    const areaAt = (minutes: number) => multiPolygonArea(reachableArea(g, times, minutes)!)
+    expect(areaAt(45)).toBeGreaterThan(areaAt(15))
+    expect(areaAt(90)).toBeGreaterThan(areaAt(45))
   })
 })

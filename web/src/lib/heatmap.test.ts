@@ -11,9 +11,9 @@ const isHex = (s: string) => /^#[0-9a-f]{6}$/.test(s)
 
 function ringArea(ring: number[][]): number {
   let area = 0
-  for (let i = 0; i < ring.length - 1; i++) {
-    const [x1, y1] = ring[i]
-    const [x2, y2] = ring[i + 1]
+  for (let index = 0; index < ring.length - 1; index++) {
+    const [x1, y1] = ring[index]
+    const [x2, y2] = ring[index + 1]
     area += x1 * y2 - x2 * y1
   }
   return area / 2
@@ -43,15 +43,20 @@ describe('rampColor', () => {
     expect(mid).not.toBe(NEAR)
     expect(mid).not.toBe(FAR)
   })
+
+  it('returns every configured anchor exactly', () => {
+    for (const stop of TIME_STOPS) expect(rampColor(stop.minutes)).toBe(stop.color)
+  })
 })
 
 describe('rampGradientStops', () => {
-  it('places each anchor under its slider tick (0%…100%)', () => {
+  it('places every anchor under its slider tick (0%…100%)', () => {
     const stops = rampGradientStops()
-    expect(stops).toContain(`${NEAR} 0%`)
-    expect(stops).toContain(`${FAR} 100%`)
-    // one stop per time stop
-    expect(stops.split(',')).toHaveLength(TIME_STOPS.length)
+    const expected = TIME_STOPS.map(
+      (stop, index) =>
+        `${stop.color} ${((index / (TIME_STOPS.length - 1)) * 100).toFixed(0)}%`,
+    ).join(', ')
+    expect(stops).toBe(expected)
   })
 })
 
@@ -88,7 +93,7 @@ describe('heatmapBands', () => {
     expect(colours).toContain(NEAR)
   })
 
-  it('keeps the smooth contour shape from the old heatmap', () => {
+  it('keeps a smoothed contour instead of drawing cell boxes', () => {
     const times = new Uint8Array(16).fill(255)
     times[5] = 5
     const fc = heatmapBands(g, times)
