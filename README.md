@@ -101,6 +101,8 @@ issue](../../issues/new/choose) — and paste the map URL from your address bar,
 it captures exactly what you were looking at. See
 [CONTRIBUTING.md](CONTRIBUTING.md) if you'd like to help with code.
 
+You can always reach me by email too :P — [KulkarniVenugopal@outlook.com](mailto:KulkarniVenugopal@outlook.com)
+
 ## Data & attribution
 
 - Map tiles and geocoding: [OneMap](https://www.onemap.gov.sg) © Singapore Land
