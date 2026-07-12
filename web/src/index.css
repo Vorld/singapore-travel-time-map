@@ -22,6 +22,12 @@
   line-gap-override: 0%;
 }
 
+@property --heatmap-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #898f97;
+}
+
 :root {
   /* Official MRT line colours */
   --mrt-nsl: #d42e12;
@@ -39,6 +45,7 @@
   --hairline: #45494f;
   --edge: #101113;
   --accent: var(--mrt-nsl);
+  --heatmap-accent: #898f97;
 
   color-scheme: dark;
 
@@ -71,7 +78,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-color, var(--accent));
   outline-offset: 2px;
 }
 
@@ -80,6 +87,34 @@ body {
   inset: 0;
   --slider-width: min(92vw, 24rem);
   --slider-bottom: 1.5rem;
+}
+
+/* A heatmap represents the whole time ramp, so its chrome cycles through every
+   ramp colour instead of inheriting the slider's remembered threshold colour. */
+.app.heatmap {
+  --focus-color: var(--text);
+  animation: heatmap-accent-cycle 36s linear infinite alternate;
+}
+
+@keyframes heatmap-accent-cycle {
+  0% {
+    --heatmap-accent: var(--mrt-nsl);
+  }
+  20% {
+    --heatmap-accent: var(--mrt-ccl);
+  }
+  40% {
+    --heatmap-accent: var(--mrt-ewl);
+  }
+  60% {
+    --heatmap-accent: var(--mrt-dtl);
+  }
+  80% {
+    --heatmap-accent: var(--mrt-nel);
+  }
+  100% {
+    --heatmap-accent: var(--mrt-tel);
+  }
 }
 
 /* height (not inset): maplibre-gl.css forces position:relative on the
@@ -582,6 +617,12 @@ body {
     border-color 150ms ease-out;
 }
 
+/* A transition would restart on every animation frame and pin the emblem to its
+   previous colour, so let the registered heatmap accent interpolate directly. */
+.app.heatmap .heatmap-toggle {
+  transition: background-color 150ms ease-out;
+}
+
 /* Keep the emblem compact but the touch target ≥ 44px. */
 .heatmap-toggle::after {
   content: '';
@@ -598,7 +639,7 @@ body {
 /* On: the emblem lights up and its centre fills — the rings "bloom". */
 .heatmap-toggle[aria-pressed='true'] {
   border-color: var(--text);
-  color: var(--text);
+  color: var(--accent);
   background: rgb(255 255 255 / 0.14);
 }
 
@@ -858,6 +899,10 @@ body {
   stroke-width: 3.5;
 }
 
+.app.heatmap .start-pill.selected .start-glyph .start-shape-body {
+  transition: none;
+}
+
 .start-add,
 .start-remove {
   border: 1px solid transparent;
@@ -924,11 +969,8 @@ body {
   stroke-width: 3.5;
 }
 
-/* Heatmap view: the lone pin stays neutral, since the accent no longer maps to a
-   single reachable area. */
-.start-marker.neutral.focused .start-shape-body {
-  stroke: #5c626b;
-  stroke-width: 3;
+.app.heatmap .start-marker.focused .start-shape-body {
+  transition: none;
 }
 
 @keyframes marker-in {
@@ -964,6 +1006,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app.heatmap {
+    animation: none;
+  }
   .notice,
   .start-shape,
   .about-panel {

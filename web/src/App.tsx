@@ -46,6 +46,7 @@ function App() {
   useUrlSync(hydrated, state.starts, state.minutes, state.view)
 
   const selectedTimeStop = TIME_STOPS[stopIndex(state.minutes)]
+  const accent = heatmapRequested ? 'var(--heatmap-accent)' : selectedTimeStop.color
   const noSharedArea =
     state.starts.length >= 2 &&
     !heatmapRequested &&
@@ -55,10 +56,10 @@ function App() {
 
   return (
     <div
-      className="app"
+      className={heatmapRequested ? 'app heatmap' : 'app'}
       style={
         {
-          '--accent': selectedTimeStop.color,
+          '--accent': accent,
           '--accent-ink': selectedTimeStop.ink,
         } as CSSProperties
       }
