@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "d3-contour": "^4.0.2",
     "maplibre-gl": "^5.24.0",
     "polygon-clipping": "^0.15.7",
