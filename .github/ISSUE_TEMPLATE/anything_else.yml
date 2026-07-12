@@ -1,0 +1,9 @@
+name: Anything else
+description: Feedback, a question, or something that doesn't fit the other templates
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: What's up?
+    validations:
+      required: true
