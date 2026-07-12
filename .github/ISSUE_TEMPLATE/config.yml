@@ -1,10 +1,10 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Bus/rail data problem (singapore-gtfs)
     url: https://github.com/Vorld/singapore-gtfs/issues/new/choose
     about: >-
       For developers: wrong run times, headways, stops, or transfers in the
       underlying GTFS feed itself. Not sure? File "Wrong travel time" here instead.
-  - name: Anything else
-    url: https://venugopal.net
-    about: Reach me through my site if it doesn't fit an issue.
+  - name: Email me directly
+    url: mailto:KulkarniVenugopal@outlook.com
+    about: Prefer email over an issue? Reach me here instead.
