@@ -135,6 +135,35 @@ describe('App bootstrap', () => {
     expect(screen.queryByText(/Nowhere is within/)).toBeNull()
     expect(window.location.search).toBe('?s=0%2C1&t=15&view=heat')
   })
+
+  it('opens and closes About without changing the current map state', async () => {
+    window.history.replaceState(null, '', '/?s=1&t=60&view=heat')
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([15, 0, 30, 255]))
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    const aboutTrigger = screen.getByRole('button', { name: 'About this map' })
+    aboutTrigger.focus()
+    fireEvent.click(aboutTrigger)
+
+    const dialog = document.querySelector<HTMLDialogElement>('#about-dialog')
+    if (!dialog) throw new Error('About dialog was not rendered')
+    await waitFor(() => expect(dialog.open).toBe(true))
+    expect(window.location.search).toBe('?s=1&t=60&view=heat')
+
+    const close = dialog.querySelector<HTMLButtonElement>('.about-close')
+    if (!close) throw new Error('About dialog close button was not rendered')
+    fireEvent.click(close)
+    await waitFor(() => {
+      expect(dialog.open).toBe(false)
+    })
+
+    expect(screen.getByRole('button', { name: 'Start 1, selected' })).toBeTruthy()
+    expect(screen.getByText('60')).toBeTruthy()
+    expect(window.location.search).toBe('?s=1&t=60&view=heat')
+    expect(document.activeElement).toBe(aboutTrigger)
+  })
 })
 
 describe('App selection', () => {

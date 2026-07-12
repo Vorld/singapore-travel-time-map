@@ -1,4 +1,5 @@
-import { lazy, Suspense, useReducer, type CSSProperties } from 'react'
+import { lazy, Suspense, useReducer, useState, type CSSProperties } from 'react'
+import { AboutDialog } from './components/AboutDialog'
 import { EmptyState } from './components/EmptyState'
 import { SearchBox } from './components/SearchBox'
 import { StartsRail } from './components/StartsRail'
@@ -33,6 +34,7 @@ function MapLoadingFallback() {
 
 function App() {
   const [state, dispatch] = useReducer(appReducer, INITIAL_APP_STATE)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const { meta, hydrated } = useAppBootstrap(dispatch)
   const { selectStart, locate, addStart, focusStart, removeStart } = useStartActions(
     meta,
@@ -75,7 +77,12 @@ function App() {
         />
       </Suspense>
       <div className="topbar">
-        <SearchBox search={searchPlaces} onSelect={selectStart} onLocate={locate} />
+        <SearchBox
+          search={searchPlaces}
+          onSelect={selectStart}
+          onLocate={locate}
+          onOpenAbout={() => setAboutOpen(true)}
+        />
         {state.status === 'idle' && state.starts.length === 0 && <EmptyState />}
         <StatusNotices
           status={state.status}
@@ -104,6 +111,7 @@ function App() {
         startsCount={state.starts.length}
         onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
       />
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )
 }
