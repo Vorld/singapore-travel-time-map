@@ -24,11 +24,11 @@ describe('TimeSlider', () => {
     fireEvent.click(toggle)
     expect(onToggleHeatmap).toHaveBeenCalledOnce()
 
-    expect(screen.getByText('Time needed for everyone')).toBeTruthy()
+    expect(screen.getByText('Longest travel time')).toBeTruthy()
     expect(screen.getByText('90+')).toBeTruthy()
     expect(
       screen.getByRole('img', {
-        name: 'Time needed for everyone, 15 to 90+ minutes',
+        name: 'Longest travel time, 15 to 90+ minutes',
       }),
     ).toBeTruthy()
   })

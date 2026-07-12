@@ -131,7 +131,7 @@ describe('App bootstrap', () => {
     const heatmapToggle = screen.getByRole('button', { name: 'Heatmap' })
     expect(heatmapToggle.getAttribute('aria-pressed')).toBe('true')
     expect(heatmapToggle.hasAttribute('disabled')).toBe(false)
-    expect(screen.getByText('Time needed for everyone')).toBeTruthy()
+    expect(screen.getByText('Longest travel time')).toBeTruthy()
     expect(screen.queryByText(/Nowhere is within/)).toBeNull()
     expect(window.location.search).toBe('?s=0%2C1&t=15&view=heat')
   })

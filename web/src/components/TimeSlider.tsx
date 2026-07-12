@@ -26,8 +26,9 @@ export function TimeSlider({
   const index = stopIndex(minutes)
   const progress = index / (TIME_STOPS.length - 1)
   const isSharedHeatmap = heatmap && startsCount >= 2
+  const title = isSharedHeatmap ? 'Longest travel time' : 'Travel time'
   const legendLabel = isSharedHeatmap
-    ? `Time needed for everyone, ${FIRST} to ${LAST}+ minutes`
+    ? `${title}, ${FIRST} to ${LAST}+ minutes`
     : `Travel-time legend, ${FIRST} to ${LAST}+ minutes`
 
   return (
@@ -55,9 +56,7 @@ export function TimeSlider({
               <circle cx="9" cy="9" r="1.4" fill="currentColor" />
             </svg>
           </button>
-          <label htmlFor="time-range">
-            {isSharedHeatmap ? 'Time needed for everyone' : 'Travel time'}
-          </label>
+          <label htmlFor="time-range">{title}</label>
         </div>
         {!heatmap && (
           <output htmlFor="time-range" className="time-value">
