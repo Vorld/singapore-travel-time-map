@@ -5,13 +5,22 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Meta } from '../lib/data'
 import type { Start } from '../lib/starts'
 
-const { reachableAreaMock } = vi.hoisted(() => ({
+const { heatmapBandsMock, reachableAreaMock } = vi.hoisted(() => ({
+  heatmapBandsMock: vi.fn((_grid: unknown, travelTimes: Uint8Array) => ({
+    type: 'FeatureCollection' as const,
+    features: [],
+    travelTimes,
+  })),
   reachableAreaMock: vi.fn(
-    (_grid: unknown, _travelTimes: unknown, threshold: number) => ({ threshold }),
+    (_grid: unknown, travelTimes: Uint8Array, threshold: number) => ({
+      threshold,
+      travelTimes,
+    }),
   ),
 }))
 
 vi.mock('../lib/contour', () => ({ reachableArea: reachableAreaMock }))
+vi.mock('../lib/heatmap', () => ({ heatmapBands: heatmapBandsMock }))
 
 import { useTravelGeometry } from './useTravelGeometry'
 
@@ -59,10 +68,32 @@ it('animates a newly loaded field from zero to the selected minutes', () => {
 
   const { result } = renderHook(() => useTravelGeometry(META, [START], 60, 'reach'))
 
-  expect(result.current.boundary).toEqual({ threshold: 0 })
+  expect(result.current.boundary).toMatchObject({ threshold: 0 })
   expect(nextFrame).toBeTypeOf('function')
 
   act(() => nextFrame?.(450))
 
-  expect(result.current.boundary).toEqual({ threshold: 60 })
+  expect(result.current.boundary).toMatchObject({ threshold: 60 })
+})
+
+it('builds a multi-start heatmap and frontier from the slowest travel times', () => {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+  const secondStart: Start = {
+    lat: 1.35,
+    lng: 103.75,
+    cellId: 3,
+    travelTimes: new Uint8Array([10, 5, 40, 20]),
+  }
+
+  const { result } = renderHook(() =>
+    useTravelGeometry(META, [START, secondStart], 60, 'heatmap'),
+  )
+
+  expect(result.current.heatmapRequested).toBe(true)
+  expect(Array.from(heatmapBandsMock.mock.calls.at(-1)![1])).toEqual([10, 15, 40, 255])
+
+  const frontierCall = reachableAreaMock.mock.calls.find((call) => call[2] === 254)
+  expect(frontierCall).toBeDefined()
+  expect(Array.from(frontierCall![1])).toEqual([10, 15, 40, 255])
+  expect(result.current.frontier).toMatchObject({ threshold: 254 })
 })

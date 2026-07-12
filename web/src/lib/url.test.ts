@@ -47,7 +47,9 @@ describe('serializeUrlState', () => {
     expect(serializeUrlState([{ cellId: 7 }], 45, 'heatmap')).toBe('s=7&t=45&view=heat')
   })
 
-  it('does not serialize heatmap for multi-start mode', () => {
-    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], 45, 'heatmap')).toBe('s=7%2C8&t=45')
+  it('preserves multi-start heatmap view', () => {
+    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], 45, 'heatmap')).toBe(
+      's=7%2C8&t=45&view=heat',
+    )
   })
 })

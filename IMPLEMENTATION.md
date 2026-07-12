@@ -283,7 +283,7 @@ progress are local to `useAppBootstrap`; animated minutes and map geometry are d
 by `useTravelGeometry` rather than stored twice.
 
 `url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>` and adds
-`&view=heat` for a single-start heatmap. It still accepts the older `lat`/`lng` and
+`&view=heat` when heatmap mode is active. It still accepts the older `lat`/`lng` and
 `starts` inputs when reading links. `useUrlSync` updates the address bar only after
 bootstrap has finished, so loading an existing link cannot overwrite it with empty
 state.
@@ -308,7 +308,8 @@ state.
 
 - MapLibre GL with OneMap raster tiles (free, Singapore Open Data Licence, attribution required per OneMap terms).
 - Shape-coded start markers sit above the active travel-time geometry. Reach mode shows
-  one boundary (the shared reachable area for multiple starts); single-start heatmap
-  mode shows coloured bands and an outer frontier.
+  one boundary (the shared reachable area for multiple starts). Heatmap mode shows
+  coloured bands and an outer frontier; for multiple starts, bands use the maximum
+  travel time at each destination so the colour represents the time everyone needs.
 - Controls: search box (top), time slider or heatmap legend (bottom,
   thumb-reachable), and the start rail.

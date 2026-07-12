@@ -7,8 +7,7 @@ interface Props {
   onChange: (minutes: number) => void
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
-  /** Heatmap supports one origin, so the toggle is disabled once there are 2+ starts. */
-  heatmapDisabled: boolean
+  startsCount: number
   onToggleHeatmap: () => void
 }
 
@@ -21,11 +20,15 @@ export function TimeSlider({
   minutes,
   onChange,
   heatmap,
-  heatmapDisabled,
+  startsCount,
   onToggleHeatmap,
 }: Props) {
   const index = stopIndex(minutes)
   const progress = index / (TIME_STOPS.length - 1)
+  const isSharedHeatmap = heatmap && startsCount >= 2
+  const legendLabel = isSharedHeatmap
+    ? `Time needed for everyone, ${FIRST} to ${LAST}+ minutes`
+    : `Travel-time legend, ${FIRST} to ${LAST}+ minutes`
 
   return (
     <div className="time-slider plate">
@@ -35,9 +38,8 @@ export function TimeSlider({
             type="button"
             className="heatmap-toggle"
             aria-pressed={heatmap}
-            aria-label={heatmapDisabled ? 'Heatmap, needs a single pin' : 'Heatmap'}
-            title={heatmapDisabled ? 'Heatmap needs a single pin' : 'Heatmap'}
-            disabled={heatmapDisabled}
+            aria-label="Heatmap"
+            title="Heatmap"
             onClick={onToggleHeatmap}
           >
             <svg
@@ -53,7 +55,9 @@ export function TimeSlider({
               <circle cx="9" cy="9" r="1.4" fill="currentColor" />
             </svg>
           </button>
-          <label htmlFor="time-range">Travel time</label>
+          <label htmlFor="time-range">
+            {isSharedHeatmap ? 'Time needed for everyone' : 'Travel time'}
+          </label>
         </div>
         {!heatmap && (
           <output htmlFor="time-range" className="time-value">
@@ -68,7 +72,7 @@ export function TimeSlider({
             className="time-legend-bar"
             style={{ background: RAMP }}
             role="img"
-            aria-label={`Travel-time legend, ${FIRST} minutes near to ${LAST} minutes far`}
+            aria-label={legendLabel}
           />
         </div>
       ) : (
@@ -98,7 +102,7 @@ export function TimeSlider({
       <div className="time-labels">
         {TIME_STOPS.map((stop, i) => (
           <span key={stop.minutes} style={{ '--t': i / (TIME_STOPS.length - 1) } as CSSProperties}>
-            {stop.minutes}
+            {heatmap && i === TIME_STOPS.length - 1 ? `${stop.minutes}+` : stop.minutes}
           </span>
         ))}
       </div>

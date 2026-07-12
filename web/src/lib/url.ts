@@ -59,6 +59,6 @@ export function serializeUrlState(
   const params = new URLSearchParams()
   params.set('s', starts.slice(0, MAX_STARTS).map((start) => start.cellId).join(','))
   params.set('t', String(normalizedMinutes(String(minutes))))
-  if (starts.length === 1 && view === 'heatmap') params.set('view', 'heat')
+  if (view === 'heatmap') params.set('view', 'heat')
   return params.toString()
 }
