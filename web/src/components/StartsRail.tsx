@@ -20,7 +20,7 @@ export function StartsRail({
   onRemove,
 }: Props) {
   const [copied, setCopied] = useState(false)
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>()
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
 
   if (count === 0) return null
