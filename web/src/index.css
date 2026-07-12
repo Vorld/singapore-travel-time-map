@@ -768,11 +768,8 @@ body {
   stroke-width: 3.5;
 }
 
-/* Heatmap view: the lone pin stays neutral, since the accent no longer maps to a
-   single reachable area. */
-.start-marker.neutral.focused .start-shape-body {
-  stroke: #5c626b;
-  stroke-width: 3;
+.app.heatmap .start-marker.focused .start-shape-body {
+  transition: none;
 }
 
 @keyframes marker-in {

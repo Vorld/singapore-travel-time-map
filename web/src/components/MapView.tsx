@@ -170,14 +170,12 @@ function updateHeatmap(
 function syncMarkerClasses(
   markers: readonly Marker[],
   focusedStartIndex: number | null,
-  heatmapOn: boolean,
 ) {
   markers.forEach((marker, index) => {
     const el = marker.getElement()
     const focused = focusedStartIndex === index
     el.classList.toggle('focused', focused)
     el.classList.toggle('unfocused', !focused)
-    el.classList.toggle('neutral', heatmapOn)
   })
 }
 
@@ -186,7 +184,6 @@ function replaceMarkers(
   currentMarkers: readonly Marker[],
   starts: readonly { lat: number; lng: number }[],
   focusedStartIndex: number | null,
-  heatmapOn: boolean,
 ): Marker[] {
   currentMarkers.forEach((marker) => marker.remove())
 
@@ -196,7 +193,7 @@ function replaceMarkers(
     element.innerHTML = startMarkerSvg(index)
     return new maplibregl.Marker({ element }).setLngLat([start.lng, start.lat]).addTo(map)
   })
-  syncMarkerClasses(markers, focusedStartIndex, heatmapOn)
+  syncMarkerClasses(markers, focusedStartIndex)
   return markers
 }
 
@@ -231,11 +228,6 @@ export function MapView({
   colorRef.current = areaColor
   const focusedStartIndexRef = useRef(focusedStartIndex)
   focusedStartIndexRef.current = focusedStartIndex
-  // In heatmap view the pin wears a neutral ring (matching the plate) instead of an
-  // accent colour that no longer maps to one selected travel-time area.
-  const heatmapOnRef = useRef(heatmap !== null)
-  heatmapOnRef.current = heatmap !== null
-
   useEffect(() => {
     const map = createMap(containerRef.current!)
     map.on('load', () => addTravelTimeLayers(map, colorRef.current))
@@ -270,15 +262,13 @@ export function MapView({
       markerRefs.current,
       starts,
       focusedStartIndexRef.current,
-      heatmapOnRef.current,
     )
   }, [starts])
 
-  // Focus and heatmap mode only affect marker styling. Keep the marker DOM nodes
-  // mounted so focus changes do not replay the entrance animation.
+  // Keep the marker DOM nodes mounted so focus changes do not replay the entrance animation.
   useEffect(() => {
-    syncMarkerClasses(markerRefs.current, focusedStartIndex, heatmap !== null)
-  }, [focusedStartIndex, heatmap])
+    syncMarkerClasses(markerRefs.current, focusedStartIndex)
+  }, [focusedStartIndex])
 
   return <div ref={containerRef} className="map" />
 }
