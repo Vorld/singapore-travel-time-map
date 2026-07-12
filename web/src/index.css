@@ -591,7 +591,8 @@ body {
 }
 
 .start-pill-main,
-.start-add {
+.start-add,
+.start-remove {
   width: 2.75rem;
   height: 2.75rem;
   display: grid;
@@ -610,12 +611,14 @@ body {
 }
 
 .start-pill-main:hover,
-.start-add:hover {
+.start-add:hover,
+.start-remove:hover:not(:disabled) {
   background: var(--surface-raise);
 }
 
 .start-pill-main:active,
-.start-add:active {
+.start-add:active,
+.start-remove:active:not(:disabled) {
   background: var(--hairline);
 }
 
@@ -654,7 +657,8 @@ body {
   stroke-width: 3.5;
 }
 
-.start-add {
+.start-add,
+.start-remove {
   border: 1px solid transparent;
   color: var(--text-soft);
   font-size: 1.25rem;
@@ -667,34 +671,12 @@ body {
 }
 
 .start-remove {
-  position: absolute;
-  left: 0;
-  top: calc(-100% - 0.375rem);
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--accent);
-  border-radius: calc(var(--radius) - 0.125rem);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  cursor: pointer;
-  transition: background-color 150ms ease-out;
+  padding: 0 0 0.125rem;
 }
 
-.start-remove::before {
-  content: '';
-  width: 0.8125rem;
-  height: 0.125rem;
-  border-radius: 999px;
-  background: currentColor;
-}
-
-.start-remove:hover {
-  border-color: var(--mrt-nsl);
-  background: var(--mrt-nsl);
+.start-remove:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* ---- Map markers: shape pins ---- */

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { MAX_STARTS } from '../lib/starts'
 import { startShapePath } from '../lib/startShapes'
 
@@ -19,28 +18,9 @@ export function StartsRail({
   onAdd,
   onRemove,
 }: Props) {
-  const [removeOpenIndex, setRemoveOpenIndex] = useState<number | null>(null)
-
-  useEffect(() => {
-    setRemoveOpenIndex(null)
-  }, [count, focusedIndex, placingIndex])
-
   if (count === 0) return null
   const showAdd = count < MAX_STARTS
-
-  function selectStart(index: number, selected: boolean) {
-    if (selected) {
-      setRemoveOpenIndex((current) => (current === index ? null : index))
-      return
-    }
-    setRemoveOpenIndex(null)
-    onFocus(index)
-  }
-
-  function removeStart(index: number) {
-    setRemoveOpenIndex(null)
-    onRemove(index)
-  }
+  const removableIndex = placingIndex === null ? focusedIndex : null
 
   return (
     <nav className="starts-rail" aria-label="Starts">
@@ -50,13 +30,7 @@ export function StartsRail({
           return (
             <div
               key={index}
-              className={[
-                'start-pill',
-                selected ? 'selected' : '',
-                removeOpenIndex === index ? 'remove-open' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
+              className={selected ? 'start-pill selected' : 'start-pill'}
               role="listitem"
             >
               <button
@@ -64,22 +38,13 @@ export function StartsRail({
                 className="start-pill-main"
                 aria-label={selected ? `Start ${index + 1}, selected` : `Start ${index + 1}`}
                 aria-current={selected ? 'true' : undefined}
-                aria-expanded={selected ? removeOpenIndex === index : undefined}
-                onClick={() => selectStart(index, selected)}
+                onClick={() => onFocus(index)}
               >
                 <svg className="start-glyph" viewBox="0 0 24 24" aria-hidden="true">
                   <path className="start-shape-keyline" d={startShapePath(index)} />
                   <path className="start-shape-body" d={startShapePath(index)} />
                 </svg>
               </button>
-              {selected && removeOpenIndex === index && (
-                <button
-                  type="button"
-                  className="start-remove"
-                  aria-label={`Remove start ${index + 1}`}
-                  onClick={() => removeStart(index)}
-                />
-              )}
             </div>
           )
         })}
@@ -93,6 +58,19 @@ export function StartsRail({
             +
           </button>
         )}
+        <button
+          type="button"
+          className="start-remove"
+          aria-label={
+            removableIndex === null ? 'Remove focused start' : `Remove start ${removableIndex + 1}`
+          }
+          disabled={removableIndex === null}
+          onClick={() => {
+            if (removableIndex !== null) onRemove(removableIndex)
+          }}
+        >
+          −
+        </button>
       </div>
     </nav>
   )
