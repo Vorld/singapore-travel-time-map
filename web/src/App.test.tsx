@@ -117,6 +117,24 @@ describe('App bootstrap', () => {
     )
     expect(window.location.search).toBe('?s=1&t=60&view=heat')
   })
+
+  it('keeps a multi-start heatmap active without showing the boundary no-overlap notice', async () => {
+    window.history.replaceState(null, '', '/?s=0,1&t=15&view=heat')
+    fetchOriginMock
+      .mockResolvedValueOnce(new Uint8Array([0, 30, 30, 255]))
+      .mockResolvedValueOnce(new Uint8Array([30, 0, 30, 255]))
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 2' })
+
+    const heatmapToggle = screen.getByRole('button', { name: 'Heatmap' })
+    expect(heatmapToggle.getAttribute('aria-pressed')).toBe('true')
+    expect(heatmapToggle.hasAttribute('disabled')).toBe(false)
+    expect(screen.getByText('Longest travel time')).toBeTruthy()
+    expect(screen.queryByText(/Nowhere is within/)).toBeNull()
+    expect(window.location.search).toBe('?s=0%2C1&t=15&view=heat')
+  })
 })
 
 describe('App selection', () => {

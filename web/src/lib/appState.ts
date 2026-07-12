@@ -73,7 +73,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'setMinutes':
       return { ...state, minutes: action.minutes }
     case 'toggleView':
-      if (state.starts.length >= 2) return state
       return { ...state, view: state.view === 'heatmap' ? 'reach' : 'heatmap' }
   }
 }
@@ -87,7 +86,6 @@ function finishBootstrap(state: AppState, starts: Start[]): AppState {
     loadingStartIndex: null,
     status: starts.length === 0 ? 'idle' : 'ready',
     error: '',
-    view: starts.length >= 2 ? 'reach' : state.view,
   }
 }
 
@@ -103,7 +101,6 @@ function finishStartLoad(state: AppState, index: number, start: Start): AppState
     loadingStartIndex: null,
     status: 'ready',
     error: '',
-    view: index > 0 ? 'reach' : state.view,
   }
 }
 
@@ -117,7 +114,6 @@ function beginAddingStart(state: AppState): AppState {
     loadingStartIndex: null,
     status: index === 0 ? 'idle' : 'ready',
     error: '',
-    view: 'reach',
   }
 }
 
@@ -144,6 +140,5 @@ function removeStart(state: AppState, index: number): AppState {
     loadingStartIndex: null,
     status: starts.length === 0 ? 'idle' : 'ready',
     error: '',
-    view: 'reach',
   }
 }

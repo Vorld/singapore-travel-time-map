@@ -46,6 +46,7 @@ function App() {
   const selectedTimeStop = TIME_STOPS[stopIndex(state.minutes)]
   const noSharedArea =
     state.starts.length >= 2 &&
+    !heatmapRequested &&
     state.placingIndex === null &&
     state.status === 'ready' &&
     boundaryAtSelectedMinutes === null
@@ -100,7 +101,7 @@ function App() {
         minutes={state.minutes}
         onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
         heatmap={heatmapRequested}
-        heatmapDisabled={state.starts.length >= 2}
+        startsCount={state.starts.length}
         onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
       />
     </div>

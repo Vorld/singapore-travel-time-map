@@ -32,22 +32,20 @@ export function useTravelGeometry(
     [activeTravelTimes, meta, minutes],
   )
 
-  const heatmapRequested = view === 'heatmap' && starts.length < 2
-  const heatmapStart = starts.length === 1 ? starts[0] : null
-  const heatmapActive = heatmapRequested && !!meta && !!heatmapStart
+  const heatmapRequested = view === 'heatmap'
   const heatmap = useMemo(
     () =>
-      heatmapActive && meta && heatmapStart
-        ? heatmapBands(meta.grid, heatmapStart.travelTimes)
+      heatmapRequested && meta && activeTravelTimes
+        ? heatmapBands(meta.grid, activeTravelTimes)
         : null,
-    [heatmapActive, heatmapStart, meta],
+    [activeTravelTimes, heatmapRequested, meta],
   )
   const frontier = useMemo(
     () =>
-      heatmapActive && meta && heatmapStart
-        ? reachableArea(meta.grid, heatmapStart.travelTimes, UNREACHABLE - 1)
+      heatmapRequested && meta && activeTravelTimes
+        ? reachableArea(meta.grid, activeTravelTimes, UNREACHABLE - 1)
         : null,
-    [heatmapActive, heatmapStart, meta],
+    [activeTravelTimes, heatmapRequested, meta],
   )
 
   return { boundary, boundaryAtSelectedMinutes, heatmapRequested, heatmap, frontier }

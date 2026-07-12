@@ -289,14 +289,19 @@ Answers:
 
 > How long does it take to get to different parts of Singapore?
 
+With multiple starting points, each colour shows the longest journey from any
+start — in other words, the time everyone needs to allow to reach that place.
+The final `90+` band includes longer reachable journeys.
+
 Heatmap mode is optional and does not replace the simple boundary experience.
 The toggle must stay a single, obvious control. Switching views should not
 lose the selected location or travel time.
 
 ## 19. Multiple Starting Points (Shipped)
 
-Users can add more than one starting point. The map then shows the area
-reachable from **every** starting point within the selected time.
+Users can add more than one starting point. Boundary mode then shows the area
+reachable from **every** starting point within the selected time; heatmap mode
+shows how long everyone needs to allow to reach each place.
 
 Example use cases:
 

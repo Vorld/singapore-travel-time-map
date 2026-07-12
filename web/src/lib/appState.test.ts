@@ -52,13 +52,13 @@ describe('appReducer bootstrap', () => {
     })
   })
 
-  it('forces the reachable-area view when multiple starts are hydrated', () => {
+  it('keeps heatmap view when multiple starts are hydrated', () => {
     const state = appReducer(
       { ...INITIAL_APP_STATE, status: 'loading', view: 'heatmap' },
       { type: 'bootstrapSucceeded', starts: [makeStart(1), makeStart(2)] },
     )
 
-    expect(state.view).toBe('reach')
+    expect(state.view).toBe('heatmap')
     expect(state.status).toBe('ready')
   })
 })
@@ -108,7 +108,7 @@ describe('appReducer start loading', () => {
     })
   })
 
-  it('appends a newly placed start and leaves heatmap mode', () => {
+  it('appends a newly placed start and keeps heatmap mode', () => {
     const first = makeStart(1)
     const second = makeStart(2)
     const state = appReducer(
@@ -118,7 +118,7 @@ describe('appReducer start loading', () => {
 
     expect(state.starts).toEqual([first, second])
     expect(state.focusedIndex).toBe(1)
-    expect(state.view).toBe('reach')
+    expect(state.view).toBe('heatmap')
   })
 
   it('reports non-selection errors without discarding map state', () => {
@@ -136,16 +136,17 @@ describe('appReducer start loading', () => {
 
 describe('appReducer start controls', () => {
   it('opens an empty slot for the next start', () => {
-    const state = appReducer(stateWithStarts(makeStart(1), makeStart(2)), {
-      type: 'addStart',
-    })
+    const state = appReducer(
+      { ...stateWithStarts(makeStart(1), makeStart(2)), view: 'heatmap' },
+      { type: 'addStart' },
+    )
 
     expect(state).toMatchObject({
       focusedIndex: 2,
       placingIndex: 2,
       loadingStartIndex: null,
       status: 'ready',
-      view: 'reach',
+      view: 'heatmap',
     })
   })
 
@@ -167,15 +168,15 @@ describe('appReducer start controls', () => {
     const first = makeStart(1)
     const second = makeStart(2)
     const third = makeStart(3)
-    const state = appReducer(stateWithStarts(first, second, third), {
-      type: 'removeStart',
-      index: 1,
-    })
+    const state = appReducer(
+      { ...stateWithStarts(first, second, third), view: 'heatmap' },
+      { type: 'removeStart', index: 1 },
+    )
 
     expect(state.starts).toEqual([first, third])
     expect(state.focusedIndex).toBe(1)
     expect(state.status).toBe('ready')
-    expect(state.view).toBe('reach')
+    expect(state.view).toBe('heatmap')
   })
 
   it('returns to the empty idle state after removing the final start', () => {
@@ -189,17 +190,14 @@ describe('appReducer start controls', () => {
 })
 
 describe('appReducer view controls', () => {
-  it('toggles heatmap for zero or one start', () => {
-    const heatmap = appReducer(stateWithStarts(makeStart(1)), { type: 'toggleView' })
+  it('toggles heatmap with multiple starts', () => {
+    const heatmap = appReducer(stateWithStarts(makeStart(1), makeStart(2)), {
+      type: 'toggleView',
+    })
     const reach = appReducer(heatmap, { type: 'toggleView' })
 
     expect(heatmap.view).toBe('heatmap')
     expect(reach.view).toBe('reach')
   })
 
-  it('does not enable heatmap with multiple starts', () => {
-    const state = stateWithStarts(makeStart(1), makeStart(2))
-
-    expect(appReducer(state, { type: 'toggleView' })).toBe(state)
-  })
 })
