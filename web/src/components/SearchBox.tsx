@@ -6,9 +6,10 @@ interface Props {
   search: (query: string, signal: AbortSignal) => Promise<Place[]>
   onSelect: (lat: number, lng: number) => void
   onLocate: () => void
+  onOpenAbout: () => void
 }
 
-export function SearchBox({ search, onSelect, onLocate }: Props) {
+export function SearchBox({ search, onSelect, onLocate, onOpenAbout }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const {
     query,
@@ -41,6 +42,11 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
     onLocate()
   }
 
+  function openAbout() {
+    dismissResults()
+    onOpenAbout()
+  }
+
   return (
     <div className="searchbox" ref={boxRef}>
       <div className="searchbox-row">
@@ -60,7 +66,7 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
             type="search"
             className="plate"
             autoComplete="off"
-            placeholder="Search an address or postal code"
+            placeholder="Search address"
             aria-label="Search an address or postal code"
             value={query}
             onChange={(e) => updateQuery(e.target.value)}
@@ -80,7 +86,7 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
         </div>
         <button
           type="button"
-          className="locate plate"
+          className="search-action locate plate"
           onClick={locate}
           aria-label="Use my location"
         >
@@ -93,6 +99,21 @@ export function SearchBox({ search, onSelect, onLocate }: Props) {
               strokeWidth="1.5"
               strokeLinecap="round"
             />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="search-action about-trigger plate"
+          onClick={openAbout}
+          aria-label="About this map"
+          aria-haspopup="dialog"
+          aria-controls="about-dialog"
+          title="About this map"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.75" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="10" cy="6.25" r="1" fill="currentColor" />
+            <path d="M10 9.25v5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </button>
       </div>

@@ -32,7 +32,14 @@ describe('SearchBox', () => {
   it('debounces searches and selects the first current result with Enter', async () => {
     const search = vi.fn().mockResolvedValue([RAFFLES_PLACE])
     const onSelect = vi.fn()
-    render(<SearchBox search={search} onSelect={onSelect} onLocate={vi.fn()} />)
+    render(
+      <SearchBox
+        search={search}
+        onSelect={onSelect}
+        onLocate={vi.fn()}
+        onOpenAbout={vi.fn()}
+      />,
+    )
     const input = screen.getByRole('searchbox') as HTMLInputElement
 
     fireEvent.focus(input)
@@ -64,7 +71,14 @@ describe('SearchBox', () => {
           resolvers.set(query, resolve)
         }),
     )
-    render(<SearchBox search={search} onSelect={vi.fn()} onLocate={vi.fn()} />)
+    render(
+      <SearchBox
+        search={search}
+        onSelect={vi.fn()}
+        onLocate={vi.fn()}
+        onOpenAbout={vi.fn()}
+      />,
+    )
     const input = screen.getByRole('searchbox') as HTMLInputElement
 
     fireEvent.focus(input)
@@ -97,5 +111,31 @@ describe('SearchBox', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(input.value).toBe('')
     expect(screen.queryByText('City Hall MRT')).toBeNull()
+  })
+
+  it('uses a compact search hint and opens About without discarding the query', () => {
+    const onOpenAbout = vi.fn()
+    render(
+      <SearchBox
+        search={vi.fn()}
+        onSelect={vi.fn()}
+        onLocate={vi.fn()}
+        onOpenAbout={onOpenAbout}
+      />,
+    )
+
+    const input = screen.getByRole('searchbox') as HTMLInputElement
+    expect(input.placeholder).toBe('Search address')
+    expect(input.getAttribute('aria-label')).toBe('Search an address or postal code')
+
+    fireEvent.change(input, { target: { value: 'Cantonment' } })
+    const about = screen.getByRole('button', { name: 'About this map' })
+    expect(about.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(about.getAttribute('aria-controls')).toBe('about-dialog')
+
+    fireEvent.click(about)
+
+    expect(input.value).toBe('Cantonment')
+    expect(onOpenAbout).toHaveBeenCalledOnce()
   })
 })
