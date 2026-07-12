@@ -165,4 +165,20 @@ describe('App selection', () => {
     expect(fetchOriginMock).toHaveBeenNthCalledWith(1, 0, 4)
     expect(fetchOriginMock).toHaveBeenNthCalledWith(2, 1, 4)
   })
+
+  it('removes the focused start with the minus button', async () => {
+    window.history.replaceState(null, '', '/?s=0,1&t=45')
+    fetchOriginMock
+      .mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
+      .mockResolvedValueOnce(new Uint8Array([15, 0, 30, 255]))
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove start 2' }))
+
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=45'))
+    expect(screen.getByRole('button', { name: 'Start 1, selected' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start 2' })).toBeNull()
+  })
 })
