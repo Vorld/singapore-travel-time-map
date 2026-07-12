@@ -19,8 +19,14 @@ vi.mock('./lib/data', () => ({
 vi.mock('./lib/onemap', () => ({ searchPlaces: searchPlacesMock }))
 
 vi.mock('./components/MapView', () => ({
-  MapView: ({ onMapClick }: { onMapClick: (lat: number, lng: number) => void }) => (
-    <>
+  MapView: ({
+    areaColor,
+    onMapClick,
+  }: {
+    areaColor: string
+    onMapClick: (lat: number, lng: number) => void
+  }) => (
+    <div data-testid="map-view" data-area-color={areaColor}>
       <button type="button" aria-label="Test map" onClick={() => onMapClick(1.25, 103.65)}>
         Map
       </button>
@@ -31,7 +37,7 @@ vi.mock('./components/MapView', () => ({
       >
         Map east
       </button>
-    </>
+    </div>
   ),
 }))
 
@@ -138,6 +144,38 @@ describe('App bootstrap', () => {
 })
 
 describe('App selection', () => {
+  it('uses the heatmap accent without losing the selected travel time', async () => {
+    window.history.replaceState(null, '', '/?s=0&t=60')
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
+
+    const { container } = render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    const app = container.querySelector<HTMLElement>('.app')
+    const map = screen.getByTestId('map-view')
+    const heatmapToggle = screen.getByRole('button', { name: 'Heatmap' })
+
+    expect(app?.style.getPropertyValue('--accent')).toBe('#005ec4')
+    expect(map.getAttribute('data-area-color')).toBe('#005ec4')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+
+    fireEvent.click(heatmapToggle)
+
+    expect(app?.classList.contains('heatmap')).toBe(true)
+    expect(app?.style.getPropertyValue('--accent')).toBe('var(--heatmap-accent)')
+    expect(map.getAttribute('data-area-color')).toBe('#005ec4')
+    expect(screen.getByText('60')).toBeTruthy()
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&view=heat'))
+
+    fireEvent.click(heatmapToggle)
+
+    expect(app?.classList.contains('heatmap')).toBe(false)
+    expect(app?.style.getPropertyValue('--accent')).toBe('#005ec4')
+    expect(map.getAttribute('data-area-color')).toBe('#005ec4')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60'))
+  })
+
   it('loads a map selection and writes the resulting cell to the URL', async () => {
     fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
     render(<App />)
