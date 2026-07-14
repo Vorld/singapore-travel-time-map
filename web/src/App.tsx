@@ -1,5 +1,6 @@
 import { lazy, Suspense, useReducer, useState, type CSSProperties } from 'react'
 import { AboutDialog } from './components/AboutDialog'
+import { AdvancedOptions } from './components/AdvancedOptions'
 import { EmptyState } from './components/EmptyState'
 import { SearchBox } from './components/SearchBox'
 import { StartsRail } from './components/StartsRail'
@@ -9,6 +10,7 @@ import { useAppBootstrap } from './hooks/useAppBootstrap'
 import { useStartActions } from './hooks/useStartActions'
 import { useTravelGeometry } from './hooks/useTravelGeometry'
 import { useUrlSync } from './hooks/useUrlSync'
+import { DEFAULT_ADVANCED_OPTIONS } from './lib/advancedOptions'
 import { appReducer, INITIAL_APP_STATE } from './lib/appState'
 import { searchPlaces } from './lib/onemap'
 import { stopIndex, TIME_STOPS } from './lib/timeStops'
@@ -35,6 +37,7 @@ function MapLoadingFallback() {
 function App() {
   const [state, dispatch] = useReducer(appReducer, INITIAL_APP_STATE)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [advancedOptions, setAdvancedOptions] = useState(DEFAULT_ADVANCED_OPTIONS)
   const { meta, hydrated } = useAppBootstrap(dispatch)
   const { selectStart, locate, addStart, focusStart, removeStart } = useStartActions(
     meta,
@@ -105,13 +108,15 @@ function App() {
         onAdd={addStart}
         onRemove={removeStart}
       />
-      <TimeSlider
-        minutes={state.minutes}
-        onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
-        heatmap={heatmapRequested}
-        startsCount={state.starts.length}
-        onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
-      />
+      <AdvancedOptions value={advancedOptions} onChange={setAdvancedOptions}>
+        <TimeSlider
+          minutes={state.minutes}
+          onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
+          heatmap={heatmapRequested}
+          startsCount={state.starts.length}
+          onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
+        />
+      </AdvancedOptions>
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )

@@ -4,9 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Meta } from './lib/data'
 
-const { fetchMetaMock, fetchOriginMock, searchPlacesMock } = vi.hoisted(() => ({
+const { fetchMetaMock, fetchOriginMock, mapViewPropsMock, searchPlacesMock } = vi.hoisted(() => ({
   fetchMetaMock: vi.fn(),
   fetchOriginMock: vi.fn(),
+  mapViewPropsMock: vi.fn(),
   searchPlacesMock: vi.fn(),
 }))
 
@@ -19,26 +20,34 @@ vi.mock('./lib/data', () => ({
 vi.mock('./lib/onemap', () => ({ searchPlaces: searchPlacesMock }))
 
 vi.mock('./components/MapView', () => ({
-  MapView: ({
-    areaColor,
-    onMapClick,
-  }: {
+  MapView: (props: {
     areaColor: string
+    boundary: unknown
+    heatmap: unknown
+    frontier: unknown
+    starts: unknown
     onMapClick: (lat: number, lng: number) => void
-  }) => (
-    <div data-testid="map-view" data-area-color={areaColor}>
-      <button type="button" aria-label="Test map" onClick={() => onMapClick(1.25, 103.65)}>
-        Map
-      </button>
-      <button
-        type="button"
-        aria-label="Test map east"
-        onClick={() => onMapClick(1.25, 103.75)}
-      >
-        Map east
-      </button>
-    </div>
-  ),
+  }) => {
+    mapViewPropsMock(props)
+    return (
+      <div data-testid="map-view" data-area-color={props.areaColor}>
+        <button
+          type="button"
+          aria-label="Test map"
+          onClick={() => props.onMapClick(1.25, 103.65)}
+        >
+          Map
+        </button>
+        <button
+          type="button"
+          aria-label="Test map east"
+          onClick={() => props.onMapClick(1.25, 103.75)}
+        >
+          Map east
+        </button>
+      </div>
+    )
+  },
 }))
 
 import App from './App'
@@ -72,6 +81,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
   fetchMetaMock.mockReset()
   fetchOriginMock.mockReset()
+  mapViewPropsMock.mockReset()
   searchPlacesMock.mockReset()
   fetchMetaMock.mockResolvedValue(META)
 })
@@ -173,6 +183,37 @@ describe('App bootstrap', () => {
 })
 
 describe('App selection', () => {
+  it('keeps advanced-option previews isolated from the map, URL, and primary slider', async () => {
+    window.history.replaceState(null, '', '/?s=0&t=60')
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    // Let the travel-time settle effect (useAnimatedMinutes) commit before
+    // snapshotting, so the identity checks compare post-settle geometry.
+    await act(async () => {})
+    const initialMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+    expect(window.location.search).toBe('?s=0&t=60')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
+    fireEvent.click(screen.getByRole('radio', { name: '1 min' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show area percentage' }))
+
+    const latestMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
+    expect(screen.getAllByRole('slider')).toHaveLength(1)
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+    expect(window.location.search).toBe('?s=0&t=60')
+    expect(fetchOriginMock).toHaveBeenCalledOnce()
+    expect(latestMapProps.starts).toBe(initialMapProps.starts)
+    expect(latestMapProps.boundary).toBe(initialMapProps.boundary)
+    expect(latestMapProps.heatmap).toBe(initialMapProps.heatmap)
+    expect(latestMapProps.frontier).toBe(initialMapProps.frontier)
+    expect(latestMapProps.areaColor).toBe(initialMapProps.areaColor)
+  })
+
   it('uses the heatmap accent without losing the selected travel time', async () => {
     window.history.replaceState(null, '', '/?s=0&t=60')
     fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))

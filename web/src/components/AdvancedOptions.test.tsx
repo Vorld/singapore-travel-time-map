@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+
+import { useState } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_ADVANCED_OPTIONS, type AdvancedOptionsValue } from '../lib/advancedOptions'
+import { AdvancedOptions } from './AdvancedOptions'
+
+const DESKTOP_QUERY = '(min-width: 64rem)'
+
+type MediaQueryListener = (event: MediaQueryListEvent) => void
+
+function installMatchMedia(initialDesktop: boolean) {
+  let desktop = initialDesktop
+  const listeners = new Set<MediaQueryListener>()
+  const desktopQuery = {
+    get matches() {
+      return desktop
+    },
+    media: DESKTOP_QUERY,
+    onchange: null,
+    addEventListener: vi.fn((type: string, listener: MediaQueryListener) => {
+      if (type === 'change') listeners.add(listener)
+    }),
+    removeEventListener: vi.fn((type: string, listener: MediaQueryListener) => {
+      if (type === 'change') listeners.delete(listener)
+    }),
+    addListener: vi.fn((listener: MediaQueryListener) => listeners.add(listener)),
+    removeListener: vi.fn((listener: MediaQueryListener) => listeners.delete(listener)),
+    dispatchEvent: vi.fn(() => true),
+  } as unknown as MediaQueryList
+
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => {
+      if (query === DESKTOP_QUERY) return desktopQuery
+      return {
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(() => true),
+      } as unknown as MediaQueryList
+    }),
+  )
+
+  return {
+    setDesktop(nextDesktop: boolean) {
+      desktop = nextDesktop
+      const event = { matches: desktop, media: DESKTOP_QUERY } as MediaQueryListEvent
+      act(() => listeners.forEach((listener) => listener(event)))
+    },
+  }
+}
+
+function Harness({ onOutsideAction }: { onOutsideAction?: () => void }) {
+  const [value, setValue] = useState<AdvancedOptionsValue>(DEFAULT_ADVANCED_OPTIONS)
+
+  return (
+    <>
+      <button type="button" onClick={onOutsideAction}>
+        Map action
+      </button>
+      <AdvancedOptions value={value} onChange={setValue}>
+        <div className="time-track" data-testid="time-track" />
+      </AdvancedOptions>
+    </>
+  )
+}
+
+function getSliderDock() {
+  const dock = document.querySelector<HTMLElement>('.slider-dock')
+  if (!dock) throw new Error('Slider dock was not rendered')
+  return dock
+}
+
+function getMobileDialog() {
+  const dialog = document.querySelector<HTMLDialogElement>('.advanced-options-dialog')
+  if (!dialog) throw new Error('Advanced options dialog was not rendered')
+  return dialog
+}
+
+async function openMobile() {
+  const trigger = screen.getByRole('button', { name: 'Open advanced options' })
+  trigger.focus()
+  fireEvent.click(trigger)
+  const dialog = getMobileDialog()
+  await waitFor(() => expect(dialog.open).toBe(true))
+  return { dialog, trigger }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('AdvancedOptions', () => {
+  it('opens and closes the mobile sheet by tap and swipe while restoring focus', async () => {
+    installMatchMedia(false)
+    render(<Harness />)
+
+    const dialog = getMobileDialog()
+    const trigger = screen.getByRole('button', { name: 'Open advanced options' })
+    expect(dialog.open).toBe(false)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+    trigger.focus()
+    fireEvent.click(trigger)
+    await waitFor(() => expect(dialog.open).toBe(true))
+    const close = screen.getByRole('button', { name: 'Close advanced options' })
+    expect(document.activeElement).toBe(close)
+
+    fireEvent.click(close)
+    await waitFor(() => expect(dialog.open).toBe(false))
+    expect(document.activeElement).toBe(trigger)
+
+    // A clearly vertical drag anywhere on the slider dock claims the gesture,
+    // shows the sheet immediately (it tracks the finger), and commits on release.
+    const dock = getSliderDock()
+    fireEvent.pointerDown(dock, {
+      pointerId: 1,
+      isPrimary: true,
+      clientX: 20,
+      clientY: 300,
+    })
+    fireEvent.pointerMove(dock, { pointerId: 1, clientX: 22, clientY: 240 })
+    expect(dialog.open).toBe(true)
+    fireEvent.pointerMove(dock, { pointerId: 1, clientX: 22, clientY: 180 })
+    fireEvent.pointerUp(dock, { pointerId: 1, clientX: 22, clientY: 180 })
+    await waitFor(() => expect(document.activeElement).toBe(close))
+
+    // Dragging the sheet header down past the commit point closes it.
+    const header = dialog.querySelector<HTMLElement>('.advanced-options-swipe-header')
+    if (!header) throw new Error('Mobile swipe header was not rendered')
+    fireEvent.pointerDown(header, {
+      pointerId: 2,
+      isPrimary: true,
+      clientX: 20,
+      clientY: 60,
+    })
+    fireEvent.pointerMove(header, { pointerId: 2, clientX: 24, clientY: 140 })
+    fireEvent.pointerUp(header, { pointerId: 2, clientX: 24, clientY: 140 })
+    await waitFor(() => expect(dialog.open).toBe(false))
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('leaves horizontal and track-origin drags on the dock to the slider', () => {
+    installMatchMedia(false)
+    render(<Harness />)
+
+    const dialog = getMobileDialog()
+    const dock = getSliderDock()
+
+    // Horizontal intent: the axis lock stands down and never opens the sheet.
+    fireEvent.pointerDown(dock, {
+      pointerId: 1,
+      isPrimary: true,
+      clientX: 100,
+      clientY: 300,
+    })
+    fireEvent.pointerMove(dock, { pointerId: 1, clientX: 180, clientY: 296 })
+    fireEvent.pointerMove(dock, { pointerId: 1, clientX: 180, clientY: 200 })
+    fireEvent.pointerUp(dock, { pointerId: 1, clientX: 180, clientY: 200 })
+    expect(dialog.open).toBe(false)
+
+    // Touches starting on the range track belong to the slider outright.
+    const track = screen.getByTestId('time-track')
+    fireEvent.pointerDown(track, {
+      pointerId: 2,
+      isPrimary: true,
+      clientX: 100,
+      clientY: 300,
+    })
+    fireEvent.pointerMove(dock, { pointerId: 2, clientX: 100, clientY: 180 })
+    fireEvent.pointerUp(dock, { pointerId: 2, clientX: 100, clientY: 180 })
+    expect(dialog.open).toBe(false)
+  })
+
+  it('supports native mobile cancel and backdrop dismissal without treating panel clicks as outside', async () => {
+    installMatchMedia(false)
+    render(<Harness />)
+
+    let { dialog } = await openMobile()
+    const panel = dialog.querySelector<HTMLElement>('.advanced-options-panel')
+    if (!panel) throw new Error('Advanced options panel was not rendered')
+    fireEvent.click(panel)
+    expect(dialog.open).toBe(true)
+
+    fireEvent.click(dialog)
+    await waitFor(() => expect(dialog.open).toBe(false))
+
+    dialog = (await openMobile()).dialog
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }))
+    await waitFor(() => expect(dialog.open).toBe(false))
+  })
+
+  it('keeps the desktop drawer non-modal and closes it with Escape', async () => {
+    installMatchMedia(true)
+    const onOutsideAction = vi.fn()
+    render(<Harness onOutsideAction={onOutsideAction} />)
+
+    const trigger = screen.getByRole('button', { name: 'Advanced' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('dialog', { name: 'Advanced options' })).toBeNull()
+
+    trigger.focus()
+    fireEvent.click(trigger)
+    const drawer = screen.getByRole('dialog', { name: 'Advanced options' })
+    expect(drawer.getAttribute('aria-modal')).toBe('false')
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Close advanced options' }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Map action' }))
+    expect(onOutsideAction).toHaveBeenCalledOnce()
+    expect(screen.getByRole('dialog', { name: 'Advanced options' })).toBeTruthy()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Advanced options' })).toBeNull()
+    })
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('updates controlled preview options and preserves them across close and reopen', () => {
+    installMatchMedia(true)
+    render(<Harness />)
+
+    const trigger = screen.getByRole('button', { name: 'Advanced' })
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '15 min' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Within' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
+      false,
+    )
+
+    fireEvent.click(screen.getByRole('radio', { name: '5 min' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show area percentage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close advanced options' }))
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '5 min' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Between' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
+      true,
+    )
+  })
+
+  it('closes at the responsive breakpoint and preserves preview selections', async () => {
+    const media = installMatchMedia(false)
+    render(<Harness />)
+
+    const { dialog } = await openMobile()
+    fireEvent.click(screen.getByRole('radio', { name: '1 min' }))
+    media.setDesktop(true)
+
+    await waitFor(() => expect(dialog.open).toBe(false))
+    const desktopTrigger = screen.getByRole('button', { name: 'Advanced' })
+    expect(desktopTrigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(desktopTrigger)
+
+    fireEvent.click(desktopTrigger)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '1 min' }).checked).toBe(true)
+  })
+})
