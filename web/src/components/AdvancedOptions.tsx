@@ -173,7 +173,6 @@ function OptionsPanel({
         {mobile && <span className="advanced-options-sheet-grabber" aria-hidden="true" />}
         <div className="advanced-options-heading">
           <h2 id={`${idPrefix}-title`}>Advanced options</h2>
-          <p>Fine-tune how travel times are explored.</p>
         </div>
         <button
           ref={closeButtonRef}
@@ -187,10 +186,6 @@ function OptionsPanel({
       </header>
 
       <div className="advanced-options-body">
-        <p className="advanced-options-preview-notice" role="note">
-          Preview only — these options do not affect the map yet.
-        </p>
-
         <fieldset className="advanced-options-section">
           <legend>Slider interval</legend>
           <p className="advanced-options-description">
