@@ -68,7 +68,6 @@ const HEATMAP_FRONTIER_OPACITY = 0.5
 
 function createMap(container: HTMLDivElement): MlMap {
   const isNarrow = container.clientWidth < 520
-  const compactAttribution = container.clientWidth < 640
   const map = new maplibregl.Map({
     container,
     style: ONEMAP_STYLE,
@@ -78,22 +77,18 @@ function createMap(container: HTMLDivElement): MlMap {
     maxZoom: 18.5,
     maxBounds: CAMERA_BOUNDS,
     renderWorldCopies: false,
-    // A compact attribution control keeps the phone's bottom-centre pull tab
-    // clear while retaining the full credits behind MapLibre's disclosure.
-    attributionControl: { compact: compactAttribution },
+    // Leaving compact unset lets MapLibre switch modes as the map resizes.
+    attributionControl: {},
   })
 
-  if (compactAttribution) {
-    // MapLibre initially expands its compact attribution until the first drag.
-    // Start it collapsed so the centred advanced-options tab remains unobstructed;
-    // the disclosure button still opens the complete credits on demand.
-    const collapseAttribution = () =>
-      container
-        .querySelector('.maplibregl-ctrl-attrib')
-        ?.classList.remove('maplibregl-compact-show')
-    collapseAttribution()
-    map.once('load', collapseAttribution)
-  }
+  // Keep compact attribution clear of the centred advanced-options tab.
+  const collapseAttribution = () =>
+    container
+      .querySelector('.maplibregl-ctrl-attrib')
+      ?.classList.remove('maplibregl-compact-show')
+  collapseAttribution()
+  map.once('load', collapseAttribution)
+  map.on('resize', collapseAttribution)
 
   return map
 }
