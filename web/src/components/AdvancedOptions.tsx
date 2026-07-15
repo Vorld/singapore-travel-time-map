@@ -16,8 +16,8 @@ import {
 interface AdvancedOptionsProps {
   value: AdvancedOptionsValue
   onChange: (value: AdvancedOptionsValue) => void
-  /** The primary bottom control (the time slider). On mobile the whole dock
-      around it doubles as the swipe-up surface for the options sheet. */
+  /** The primary bottom control (the time slider). On mobile it is the front
+      card in the advanced-options stack. */
   children?: ReactNode
 }
 
@@ -40,53 +40,27 @@ interface DragSample {
 type DragState =
   | { kind: 'idle' }
   | { kind: 'pending'; pointerId: number; startX: number; startY: number }
-  | {
-      kind: 'opening' | 'closing'
-      pointerId: number
-      startY: number
-      height: number
-      samples: DragSample[]
-    }
-  | { kind: 'settling' }
+  | { kind: 'opening' | 'closing'; pointerId: number; startY: number; samples: DragSample[] }
+  | { kind: 'settling'; target: 'open' | 'closed' }
 
 const DESKTOP_QUERY = '(min-width: 64rem)'
 const INTERVALS: readonly AdvancedIntervalMinutes[] = [1, 5, 15]
 const SELECTION_MODES: readonly AdvancedSelectionMode[] = ['within', 'between']
 
-/* Sheet drag tuning. The gesture claims a touch only once it is clearly
+/* Card-stack drag tuning. The gesture claims a touch only once it is clearly
    vertical, so the slider always wins ambiguous (diagonal) drags. */
 const AXIS_CLAIM_PX = 10
 const AXIS_DOMINANCE = 1.2
 const COMMIT_FRACTION = 0.35
 const FLICK_VELOCITY = 0.4 // px per ms
-const SETTLE_MS = 240
 const VELOCITY_WINDOW_MS = 100
+const CARD_PEEK_PX = 22
+const SETTLE_MS = 240
 
 function readDesktopLayout() {
   return typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia(DESKTOP_QUERY).matches
-}
-
-function showDialog(dialog: HTMLDialogElement) {
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal()
-    return
-  }
-
-  // jsdom does not provide the dialog methods. Keeping the open attribute in
-  // sync preserves the same visible state for component tests.
-  dialog.setAttribute('open', '')
-}
-
-function hideDialog(dialog: HTMLDialogElement) {
-  if (typeof dialog.close === 'function') {
-    dialog.close()
-    return
-  }
-
-  dialog.removeAttribute('open')
-  dialog.dispatchEvent(new Event('close'))
 }
 
 function capturePointer(element: HTMLElement, pointerId: number) {
@@ -128,27 +102,6 @@ function CloseIcon() {
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function HandleChevrons() {
-  return (
-    <svg
-      className="advanced-sheet-handle-chevrons"
-      width="9"
-      height="5"
-      viewBox="0 0 9 5"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="m1 4 3.5-3 3.5 3"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   )
@@ -267,7 +220,10 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
   const instanceId = useId()
   const [isDesktop, setIsDesktop] = useState(readDesktopLayout)
   const [isOpen, setIsOpen] = useState(false)
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [visualProgress, setVisualProgress] = useState(0)
+  const [settlingTarget, setSettlingTarget] = useState<'open' | 'closed' | null>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const mobileCardRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const mobileTriggerRef = useRef<HTMLButtonElement>(null)
   const desktopTriggerRef = useRef<HTMLButtonElement>(null)
@@ -276,6 +232,10 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
   const wasOpenRef = useRef(false)
   const dragRef = useRef<DragState>({ kind: 'idle' })
   const settleTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const suppressOpenClickRef = useRef(false)
+  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /* Distance from fully tucked behind the slider to the open resting point. */
+  const travelRef = useRef(1)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -284,7 +244,7 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
     setIsDesktop(mediaQuery.matches)
 
     function handleBreakpointChange(event: MediaQueryListEvent) {
-      setIsOpen(false)
+      resetMobileStack()
       setIsDesktop(event.matches)
     }
 
@@ -300,30 +260,36 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
   }, [])
 
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    // A drag owns the dialog's visibility until it settles.
-    if (dragRef.current.kind !== 'idle') return
-
-    if (isOpen && !isDesktop && !dialog.open) {
-      showDialog(dialog)
-    } else if ((!isOpen || isDesktop) && dialog.open) {
-      hideDialog(dialog)
-    }
-  }, [isDesktop, isOpen])
-
-  useEffect(() => {
-    if (!isOpen || !isDesktop) return
+    if (!isOpen) return
 
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      setIsOpen(false)
+      if (isDesktop) setIsOpen(false)
+      else settleDrag('closed')
     }
 
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [isDesktop, isOpen])
+
+  useEffect(() => {
+    const card = mobileCardRef.current
+    if (isDesktop || !card) return
+    const cardElement = card
+
+    function measure() {
+      const cardHeight = cardElement.offsetHeight
+      travelRef.current = Math.max(1, cardHeight - CARD_PEEK_PX)
+      dockRef.current?.style.setProperty('--stack-travel', `${travelRef.current}px`)
+    }
+
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(cardElement)
+    return () => observer.disconnect()
+  }, [isDesktop])
 
   useEffect(() => {
     if (isOpen) {
@@ -337,76 +303,80 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
     wasOpenRef.current = isOpen
   }, [isDesktop, isOpen])
 
-  useEffect(() => () => clearTimeout(settleTimerRef.current), [])
+  useEffect(
+    () => () => {
+      clearTimeout(settleTimerRef.current)
+      clearTimeout(suppressClickTimerRef.current)
+    },
+    [],
+  )
+
+  function measureCardTravel() {
+    const panel = panelRef.current
+    if (!panel) return 1
+    return Math.max(1, panel.offsetHeight - CARD_PEEK_PX)
+  }
 
   function applyDragFrame(progress: number) {
-    const dialog = dialogRef.current
-    const panel = panelRef.current
-    if (!dialog || !panel) return
-
-    panel.style.transform = `translateY(${(1 - progress) * 100}%)`
-    dialog.style.setProperty('--sheet-progress', String(progress))
+    const cardProgress = clamp01(progress)
+    dockRef.current?.style.setProperty('--stack-progress', String(cardProgress))
   }
 
-  /** Snap the sheet to fully open or fully closed after the finger lifts. */
-  function settleDrag(target: 'open' | 'closed') {
-    const dialog = dialogRef.current
-    if (!dialog) return
+  function settleDuration() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return SETTLE_MS
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SETTLE_MS
+  }
 
-    dragRef.current = { kind: 'settling' }
-    dialog.classList.add('is-settling')
-    applyDragFrame(target === 'open' ? 1 : 0)
+  /** Snap the two cards, then update semantics and focus at the resting point. */
+  function settleDrag(target: 'open' | 'closed') {
+    clearTimeout(settleTimerRef.current)
+    dragRef.current = { kind: 'settling', target }
+    dockRef.current?.classList.remove('is-dragging')
+    setSettlingTarget(target)
+    setVisualProgress(target === 'open' ? 1 : 0)
 
     settleTimerRef.current = setTimeout(() => {
-      dialog.classList.remove('is-settling')
       dragRef.current = { kind: 'idle' }
-      if (target === 'open') {
-        setIsOpen(true)
-      } else if (dialog.open) {
-        hideDialog(dialog)
-      }
-    }, SETTLE_MS)
+      setIsOpen(target === 'open')
+      setSettlingTarget(null)
+    }, settleDuration())
   }
 
-  /** Drop every drag artefact immediately (breakpoint flip, Escape, close). */
-  function resetDragArtifacts() {
-    const dialog = dialogRef.current
-    const panel = panelRef.current
+  function resetMobileStack() {
     clearTimeout(settleTimerRef.current)
+    clearTimeout(suppressClickTimerRef.current)
+    suppressOpenClickRef.current = false
     dragRef.current = { kind: 'idle' }
-    if (panel) panel.style.transform = ''
-    if (dialog) {
-      dialog.classList.remove('is-dragging', 'is-settling')
-      dialog.style.removeProperty('--sheet-progress')
-    }
+    dockRef.current?.classList.remove('is-dragging')
+    setVisualProgress(0)
+    setSettlingTarget(null)
+    setIsOpen(false)
   }
 
   function beginOpeningDrag(event: ReactPointerEvent<HTMLElement>, startY: number) {
-    const dialog = dialogRef.current
     const panel = panelRef.current
-    if (!dialog || !panel || dialog.open) return
+    if (!panel || isOpen) return
 
-    /* Style the first frame before showModal so the sheet never flashes
-       fully open, then hand pointer capture to the dialog: once the modal
-       opens, everything outside it (the dock included) turns inert. */
-    dialog.classList.add('is-dragging')
-    panel.style.transform = 'translateY(100%)'
-    dialog.style.setProperty('--sheet-progress', '0')
-    showDialog(dialog)
-    capturePointer(dialog, event.pointerId)
+    dockRef.current?.classList.add('is-dragging')
+    travelRef.current = measureCardTravel()
+    dockRef.current?.style.setProperty('--stack-travel', `${travelRef.current}px`)
+    capturePointer(event.currentTarget, event.pointerId)
+    suppressOpenClickRef.current = true
 
-    const height = Math.max(1, panel.offsetHeight || dialog.clientHeight)
     const samples: DragSample[] = []
     pushSample(samples, event.clientY)
-    dragRef.current = { kind: 'opening', pointerId: event.pointerId, startY, height, samples }
-    applyDragFrame(clamp01((startY - event.clientY) / height))
+    dragRef.current = { kind: 'opening', pointerId: event.pointerId, startY, samples }
+    applyDragFrame(clamp01((startY - event.clientY) / travelRef.current))
   }
 
   function handleDockPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (isDesktop || isOpen || event.isPrimary === false) return
     if (dragRef.current.kind !== 'idle') return
-    // Touches on the range track always belong to the time slider.
-    if ((event.target as Element).closest('.time-track')) return
+    // Interactive slider controls always keep their native gesture/click.
+    const target = event.target as Element
+    if (target.closest('.time-track, .heatmap-toggle')) return
 
     dragRef.current = {
       kind: 'pending',
@@ -417,32 +387,31 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
   }
 
   function handleSheetHeaderPointerDown(event: ReactPointerEvent<HTMLElement>) {
-    const dialog = dialogRef.current
     const panel = panelRef.current
     if (isDesktop || event.isPrimary === false) return
-    if (dragRef.current.kind !== 'idle' || !dialog?.open || !panel) return
+    if (dragRef.current.kind !== 'idle' || !isOpen || !panel) return
     // Let the close button take its own tap; capture would swallow the click.
     if ((event.target as Element).closest('.advanced-options-close')) return
 
     capturePointer(event.currentTarget, event.pointerId)
-    dialog.classList.add('is-dragging')
+    travelRef.current = measureCardTravel()
+    dockRef.current?.style.setProperty('--stack-travel', `${travelRef.current}px`)
+    dockRef.current?.classList.add('is-dragging')
 
-    const height = Math.max(1, panel.offsetHeight || dialog.clientHeight)
     const samples: DragSample[] = []
     pushSample(samples, event.clientY)
     dragRef.current = {
       kind: 'closing',
       pointerId: event.pointerId,
       startY: event.clientY,
-      height,
       samples,
     }
   }
 
   function dragProgress(drag: Extract<DragState, { kind: 'opening' | 'closing' }>, y: number) {
     return drag.kind === 'opening'
-      ? clamp01((drag.startY - y) / drag.height)
-      : clamp01(1 - (y - drag.startY) / drag.height)
+      ? clamp01((drag.startY - y) / travelRef.current)
+      : clamp01(1 - (y - drag.startY) / travelRef.current)
   }
 
   function handleDragMove(event: ReactPointerEvent<HTMLElement>) {
@@ -489,6 +458,12 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
     else open = progress >= (drag.kind === 'opening' ? COMMIT_FRACTION : 1 - COMMIT_FRACTION)
 
     settleDrag(open ? 'open' : 'closed')
+    if (drag.kind === 'opening') {
+      clearTimeout(suppressClickTimerRef.current)
+      suppressClickTimerRef.current = setTimeout(() => {
+        suppressOpenClickRef.current = false
+      }, 0)
+    }
   }
 
   function handleDragCancel(event: ReactPointerEvent<HTMLElement>) {
@@ -500,74 +475,83 @@ export function AdvancedOptions({ value, onChange, children }: AdvancedOptionsPr
     if (drag.kind !== 'opening' && drag.kind !== 'closing') return
     if (event.pointerId !== drag.pointerId) return
 
-    // The system took the pointer: return the sheet where it came from.
+    // The system took the pointer: return the cards where they came from.
     settleDrag(drag.kind === 'opening' ? 'closed' : 'open')
+    suppressOpenClickRef.current = false
   }
 
   const mobileIdPrefix = `${instanceId}-advanced-options-mobile`
   const desktopIdPrefix = `${instanceId}-advanced-options-desktop`
+  const mobileOpenerInteractive = !isOpen && settlingTarget === null
 
   return (
     <>
       <div
-        className={isDesktop ? 'slider-dock' : 'slider-dock has-sheet-handle'}
+        ref={dockRef}
+        className={
+          isDesktop
+            ? 'slider-dock'
+            : `slider-dock advanced-card-stack${isOpen ? ' is-open' : ''}${
+                settlingTarget ? ' is-settling' : ''
+              }`
+        }
+        style={
+          {
+            '--stack-progress': visualProgress,
+          } as React.CSSProperties
+        }
         onPointerDown={handleDockPointerDown}
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         onPointerCancel={handleDragCancel}
       >
         {!isDesktop && (
-          <button
-            ref={mobileTriggerRef}
-            type="button"
-            className="advanced-sheet-handle"
-            aria-label="Open advanced options"
-            aria-controls={`${mobileIdPrefix}-dialog`}
-            aria-expanded={isOpen}
-            onClick={() => setIsOpen(true)}
-          >
-            <HandleChevrons />
-          </button>
+          <>
+            <div className="advanced-card-stage">
+              <section
+                ref={mobileCardRef}
+                id={`${mobileIdPrefix}-card`}
+                className="advanced-options-mobile-card"
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby={`${mobileIdPrefix}-title`}
+                aria-hidden={!isOpen}
+                inert={!isOpen ? true : undefined}
+              >
+                <OptionsPanel
+                  value={value}
+                  onChange={onChange}
+                  closeButtonRef={mobileCloseRef}
+                  idPrefix={mobileIdPrefix}
+                  mobile
+                  onClose={() => settleDrag('closed')}
+                  panelRef={panelRef}
+                  onHeaderPointerDown={handleSheetHeaderPointerDown}
+                />
+              </section>
+            </div>
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              className="advanced-card-open-hitbox"
+              aria-label="Open advanced options"
+              aria-controls={`${mobileIdPrefix}-card`}
+              aria-expanded={isOpen}
+              aria-hidden={isOpen}
+              tabIndex={mobileOpenerInteractive ? 0 : -1}
+              onClick={() => {
+                if (suppressOpenClickRef.current) return
+                settleDrag('open')
+              }}
+            />
+          </>
         )}
-        {children}
+        <div
+          className="slider-front-card"
+        >
+          {children}
+        </div>
       </div>
-
-      <dialog
-        ref={dialogRef}
-        id={`${mobileIdPrefix}-dialog`}
-        className="advanced-options-dialog"
-        aria-labelledby={`${mobileIdPrefix}-title`}
-        onPointerMove={handleDragMove}
-        onPointerUp={handleDragEnd}
-        onPointerCancel={handleDragCancel}
-        onCancel={(event) => {
-          event.preventDefault()
-          const wasDragging = dragRef.current.kind !== 'idle'
-          resetDragArtifacts()
-          if (wasDragging && !isOpen && dialogRef.current?.open) hideDialog(dialogRef.current)
-          setIsOpen(false)
-        }}
-        onClose={() => {
-          resetDragArtifacts()
-          setIsOpen(false)
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setIsOpen(false)
-        }}
-      >
-        {!isDesktop && (
-          <OptionsPanel
-            value={value}
-            onChange={onChange}
-            closeButtonRef={mobileCloseRef}
-            idPrefix={mobileIdPrefix}
-            mobile
-            onClose={() => setIsOpen(false)}
-            panelRef={panelRef}
-            onHeaderPointerDown={handleSheetHeaderPointerDown}
-          />
-        )}
-      </dialog>
 
       {isDesktop && (
         <div className={`advanced-options-desktop${isOpen ? ' is-open' : ''}`}>

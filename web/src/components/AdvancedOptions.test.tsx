@@ -77,19 +77,24 @@ function getSliderDock() {
   return dock
 }
 
-function getMobileDialog() {
-  const dialog = document.querySelector<HTMLDialogElement>('.advanced-options-dialog')
-  if (!dialog) throw new Error('Advanced options dialog was not rendered')
-  return dialog
+function getMobileCard() {
+  const card = document.querySelector<HTMLElement>('.advanced-options-mobile-card')
+  if (!card) throw new Error('Advanced options card was not rendered')
+  return card
 }
 
 async function openMobile() {
   const trigger = screen.getByRole('button', { name: 'Open advanced options' })
   trigger.focus()
   fireEvent.click(trigger)
-  const dialog = getMobileDialog()
-  await waitFor(() => expect(dialog.open).toBe(true))
-  return { dialog, trigger }
+  const card = getMobileCard()
+  await waitFor(() => {
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Close advanced options' }),
+    )
+  })
+  return { card, trigger }
 }
 
 afterEach(() => {
@@ -98,27 +103,33 @@ afterEach(() => {
 })
 
 describe('AdvancedOptions', () => {
-  it('opens and closes the mobile sheet by tap and swipe while restoring focus', async () => {
+  it('pulls up the mobile options card by tap and swipe while restoring focus', async () => {
     installMatchMedia(false)
     render(<Harness />)
 
-    const dialog = getMobileDialog()
+    const card = getMobileCard()
     const trigger = screen.getByRole('button', { name: 'Open advanced options' })
-    expect(dialog.open).toBe(false)
+    expect(card.parentElement?.classList.contains('advanced-card-stage')).toBe(true)
+    expect(document.querySelector('.advanced-card-peek')).toBeNull()
+    expect(card.getAttribute('aria-hidden')).toBe('true')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
     trigger.focus()
     fireEvent.click(trigger)
-    await waitFor(() => expect(dialog.open).toBe(true))
-    const close = screen.getByRole('button', { name: 'Close advanced options' })
-    expect(document.activeElement).toBe(close)
+    const close = await screen.findByRole('button', { name: 'Close advanced options' })
+    await waitFor(() => {
+      expect(card.getAttribute('aria-hidden')).toBe('false')
+      expect(document.activeElement).toBe(close)
+    })
 
     fireEvent.click(close)
-    await waitFor(() => expect(dialog.open).toBe(false))
-    expect(document.activeElement).toBe(trigger)
+    await waitFor(() => {
+      expect(card.getAttribute('aria-hidden')).toBe('true')
+      expect(document.activeElement).toBe(trigger)
+    })
 
-    // A clearly vertical drag anywhere on the slider dock claims the gesture,
-    // shows the sheet immediately (it tracks the finger), and commits on release.
+    // A clearly vertical drag on non-interactive slider chrome claims the gesture,
+    // moves the rear card immediately (it tracks the finger), and commits on release.
     const dock = getSliderDock()
     fireEvent.pointerDown(dock, {
       pointerId: 1,
@@ -127,13 +138,13 @@ describe('AdvancedOptions', () => {
       clientY: 300,
     })
     fireEvent.pointerMove(dock, { pointerId: 1, clientX: 22, clientY: 240 })
-    expect(dialog.open).toBe(true)
+    expect(dock.style.getPropertyValue('--stack-progress')).not.toBe('0')
     fireEvent.pointerMove(dock, { pointerId: 1, clientX: 22, clientY: 180 })
     fireEvent.pointerUp(dock, { pointerId: 1, clientX: 22, clientY: 180 })
     await waitFor(() => expect(document.activeElement).toBe(close))
 
-    // Dragging the sheet header down past the commit point closes it.
-    const header = dialog.querySelector<HTMLElement>('.advanced-options-swipe-header')
+    // Dragging the rear card's header down past the commit point closes it.
+    const header = card.querySelector<HTMLElement>('.advanced-options-swipe-header')
     if (!header) throw new Error('Mobile swipe header was not rendered')
     fireEvent.pointerDown(header, {
       pointerId: 2,
@@ -143,15 +154,26 @@ describe('AdvancedOptions', () => {
     })
     fireEvent.pointerMove(header, { pointerId: 2, clientX: 24, clientY: 140 })
     fireEvent.pointerUp(header, { pointerId: 2, clientX: 24, clientY: 140 })
-    await waitFor(() => expect(dialog.open).toBe(false))
-    expect(document.activeElement).toBe(trigger)
+    await waitFor(() => {
+      expect(card.getAttribute('aria-hidden')).toBe('true')
+      expect(document.activeElement).toBe(trigger)
+    })
+
+    // The planted slider remains available while the options card is open.
+    fireEvent.click(trigger)
+    await waitFor(() => expect(card.getAttribute('aria-hidden')).toBe('false'))
+    const sliderCard = document.querySelector<HTMLElement>('.slider-front-card')
+    expect(sliderCard?.hasAttribute('inert')).toBe(false)
+    expect(sliderCard?.getAttribute('aria-hidden')).not.toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Close advanced options' }))
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it('leaves horizontal and track-origin drags on the dock to the slider', () => {
     installMatchMedia(false)
     render(<Harness />)
 
-    const dialog = getMobileDialog()
+    const card = getMobileCard()
     const dock = getSliderDock()
 
     // Horizontal intent: the axis lock stands down and never opens the sheet.
@@ -164,7 +186,7 @@ describe('AdvancedOptions', () => {
     fireEvent.pointerMove(dock, { pointerId: 1, clientX: 180, clientY: 296 })
     fireEvent.pointerMove(dock, { pointerId: 1, clientX: 180, clientY: 200 })
     fireEvent.pointerUp(dock, { pointerId: 1, clientX: 180, clientY: 200 })
-    expect(dialog.open).toBe(false)
+    expect(card.getAttribute('aria-hidden')).toBe('true')
 
     // Touches starting on the range track belong to the slider outright.
     const track = screen.getByTestId('time-track')
@@ -176,25 +198,23 @@ describe('AdvancedOptions', () => {
     })
     fireEvent.pointerMove(dock, { pointerId: 2, clientX: 100, clientY: 180 })
     fireEvent.pointerUp(dock, { pointerId: 2, clientX: 100, clientY: 180 })
-    expect(dialog.open).toBe(false)
+    expect(card.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('supports native mobile cancel and backdrop dismissal without treating panel clicks as outside', async () => {
+  it('keeps the mobile card non-modal and closes it with Escape', async () => {
     installMatchMedia(false)
-    render(<Harness />)
+    const onOutsideAction = vi.fn()
+    render(<Harness onOutsideAction={onOutsideAction} />)
 
-    let { dialog } = await openMobile()
-    const panel = dialog.querySelector<HTMLElement>('.advanced-options-panel')
-    if (!panel) throw new Error('Advanced options panel was not rendered')
-    fireEvent.click(panel)
-    expect(dialog.open).toBe(true)
+    const { card } = await openMobile()
+    expect(card.getAttribute('aria-modal')).toBe('false')
 
-    fireEvent.click(dialog)
-    await waitFor(() => expect(dialog.open).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Map action' }))
+    expect(onOutsideAction).toHaveBeenCalledOnce()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
 
-    dialog = (await openMobile()).dialog
-    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }))
-    await waitFor(() => expect(dialog.open).toBe(false))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(card.getAttribute('aria-hidden')).toBe('true'))
   })
 
   it('keeps the desktop drawer non-modal and closes it with Escape', async () => {
@@ -255,11 +275,11 @@ describe('AdvancedOptions', () => {
     const media = installMatchMedia(false)
     render(<Harness />)
 
-    const { dialog } = await openMobile()
+    const { card } = await openMobile()
     fireEvent.click(screen.getByRole('radio', { name: '1 min' }))
     media.setDesktop(true)
 
-    await waitFor(() => expect(dialog.open).toBe(false))
+    await waitFor(() => expect(document.body.contains(card)).toBe(false))
     const desktopTrigger = screen.getByRole('button', { name: 'Advanced' })
     expect(desktopTrigger.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(desktopTrigger)
