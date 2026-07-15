@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://traveltime.venugopal.net/sitemap.xml
+Sitemap: https://www.traveltime.sg/sitemap.xml

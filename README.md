@@ -1,6 +1,6 @@
 # Singapore Travel Time Map
 
-**[traveltime.venugopal.net](https://traveltime.venugopal.net/)**
+**[www.traveltime.sg](https://www.traveltime.sg/)**
 
 See how far you can get in Singapore by public transport and walking, from any starting
 point, within a chosen amount of time.

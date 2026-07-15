@@ -21,7 +21,7 @@ body:
       description: >-
         Paste the URL from your address bar. It encodes your starting points and
         time slider, so I can reproduce exactly what you were looking at.
-      placeholder: https://traveltime.venugopal.net/?...
+      placeholder: https://www.traveltime.sg/?...
   - type: input
     id: device
     attributes:
