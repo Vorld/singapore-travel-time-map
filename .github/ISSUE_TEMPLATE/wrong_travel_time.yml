@@ -18,7 +18,7 @@ body:
       description: >-
         Paste the URL from your address bar — it encodes your starting points and the
         time slider, which is most of what I need to investigate.
-      placeholder: https://traveltime.venugopal.net/?...
+      placeholder: https://www.traveltime.sg/?...
     validations:
       required: true
   - type: input
