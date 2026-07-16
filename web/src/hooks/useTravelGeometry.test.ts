@@ -59,6 +59,7 @@ const START: Start = {
 
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -86,7 +87,7 @@ it('animates a newly loaded field from zero to the selected minutes', () => {
   })
   expect(nextFrame).toBeTypeOf('function')
 
-  act(() => nextFrame?.(450))
+  act(() => nextFrame?.(500))
 
   expect(result.current.boundary).toMatchObject({
     selection: { mode: 'within', maximumMinutes: 60 },
@@ -119,10 +120,9 @@ it('builds a multi-start heatmap and frontier from the slowest travel times', ()
   expect(Array.from(frontierCall![1])).toEqual([10, 15, 40, 255])
   expect(result.current.frontier).toMatchObject({ threshold: 254 })
 
-  const exactBoundaryCall = selectionAreaMock.mock.calls.find(
-    (call) =>
-      (call[2] as { mode: string; maximumMinutes: number }).mode === 'between' &&
-      (call[2] as { maximumMinutes: number }).maximumMinutes === 60,
-  )
-  expect(exactBoundaryCall?.[1]).toEqual([START.travelTimes, secondStart.travelTimes])
+  expect(result.current.selectionHasMatches).toBe(true)
+  expect(selectionAreaMock.mock.calls.at(-1)?.[1]).toEqual([
+    START.travelTimes,
+    secondStart.travelTimes,
+  ])
 })

@@ -32,8 +32,9 @@ For local data, place the generated dataset under `public/data/`. See the root
   `starts.ts` is the shared start model; `timeSelection.ts` owns interval grids,
   boundary predicates, range invariants, and the canonical destination mask.
 - `src/hooks/` owns React effects and async workflows: bootstrap, start selection,
-  search, derived travel geometry, animation, URL synchronization, and the
-  mobile sheet's pointer interaction.
+  search, derived travel geometry, URL synchronization, and the mobile sheet's
+  pointer interaction. `useAnimatedTravelTimeSelection.ts` owns the retargetable
+  boundary animation independently from `useTravelGeometry.ts`.
 - `src/components/` renders state and turns user interaction into callbacks.
   `MapView` is the imperative adapter around MapLibre. `AdvancedOptions` composes
   `AdvancedOptionsContainer` (responsive sheet/drawer behavior) with

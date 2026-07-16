@@ -3,6 +3,7 @@ import {
   boundsForBetweenMode,
   clampBetweenMaximum,
   clampBetweenMinimum,
+  hasTravelTimeSelectionMatch,
   isSelectableMinutes,
   selectionBoundsForInterval,
   snapMinutesToInterval,
@@ -116,6 +117,30 @@ describe('travelTimeSelectionMask', () => {
     })
 
     expect(Array.from(mask!)).toEqual([0, 1, 1, 0, 0])
+  })
+
+  it('reports whether the exact selection has any matching destination', () => {
+    expect(
+      hasTravelTimeSelectionMatch(fields, {
+        mode: 'between',
+        minimumMinutes: 15,
+        maximumMinutes: 30,
+      }),
+    ).toBe(true)
+    expect(
+      hasTravelTimeSelectionMatch(fields, {
+        mode: 'between',
+        minimumMinutes: 30,
+        maximumMinutes: 44,
+      }),
+    ).toBe(false)
+    expect(
+      hasTravelTimeSelectionMatch([], {
+        mode: 'within',
+        minimumMinutes: 15,
+        maximumMinutes: 45,
+      }),
+    ).toBe(false)
   })
 
   it('returns no mask without a start and rejects mismatched fields', () => {

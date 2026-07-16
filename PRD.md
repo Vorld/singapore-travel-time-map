@@ -357,6 +357,10 @@ nearest available value. A Between range that would collapse remains at least on
 interval wide. The slider keeps the 15-minute landmarks visible alongside the new
 1- or 5-minute left endpoint.
 
+At every interval, boundary motion follows the latest slider selection without
+queueing intermediate targets or overshooting it. Reduced-motion preferences show
+the latest boundary immediately.
+
 ### 20.2 Travel-Time Selection (Shipped)
 
 The user can choose between two ways of defining a boundary result:

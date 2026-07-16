@@ -54,7 +54,7 @@ function App() {
       state.minutes,
     ],
   )
-  const { boundary, boundaryAtSelection, heatmapRequested, heatmap, frontier } =
+  const { boundary, selectionHasMatches, heatmapRequested, heatmap, frontier } =
     useTravelGeometry(meta, state.starts, selection, state.view)
   useUrlSync(
     hydrated,
@@ -73,7 +73,7 @@ function App() {
     !heatmapRequested &&
     state.placingIndex === null &&
     state.status === 'ready' &&
-    boundaryAtSelection === null
+    !selectionHasMatches
 
   return (
     <div

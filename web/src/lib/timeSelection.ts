@@ -167,15 +167,7 @@ export function selectionBoundsForInterval(
   }
 }
 
-/**
- * Builds the canonical destination mask for a boundary selection. A cell matches
- * only when every start independently satisfies the predicate. Between uses a
- * lower-exclusive, upper-inclusive interval: lower < time <= upper.
- */
-export function travelTimeSelectionMask(
-  fields: readonly Uint8Array[],
-  selection: TravelTimeSelection,
-): Float64Array | null {
+function validatedFieldLength(fields: readonly Uint8Array[]): number | null {
   if (fields.length === 0) return null
 
   const length = fields[0].length
@@ -186,21 +178,57 @@ export function travelTimeSelectionMask(
       )
     }
   }
+  return length
+}
+
+function destinationMatchesSelection(
+  fields: readonly Uint8Array[],
+  cellIndex: number,
+  selection: TravelTimeSelection,
+): boolean {
+  for (const field of fields) {
+    const minutes = field[cellIndex]
+    if (
+      minutes > selection.maximumMinutes ||
+      (selection.mode === 'between' && minutes <= selection.minimumMinutes)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Check exact selection feedback without allocating or contouring a destination mask. */
+export function hasTravelTimeSelectionMatch(
+  fields: readonly Uint8Array[],
+  selection: TravelTimeSelection,
+): boolean {
+  const length = validatedFieldLength(fields)
+  if (length === null) return false
+
+  for (let cellIndex = 0; cellIndex < length; cellIndex++) {
+    if (destinationMatchesSelection(fields, cellIndex, selection)) return true
+  }
+  return false
+}
+
+/**
+ * Builds the canonical destination mask for a boundary selection. A cell matches
+ * only when every start independently satisfies the predicate. Between uses a
+ * lower-exclusive, upper-inclusive interval: lower < time <= upper.
+ */
+export function travelTimeSelectionMask(
+  fields: readonly Uint8Array[],
+  selection: TravelTimeSelection,
+): Float64Array | null {
+  const length = validatedFieldLength(fields)
+  if (length === null) return null
 
   const mask = new Float64Array(length)
   for (let cellIndex = 0; cellIndex < length; cellIndex++) {
-    let matches = true
-    for (const field of fields) {
-      const minutes = field[cellIndex]
-      if (
-        minutes > selection.maximumMinutes ||
-        (selection.mode === 'between' && minutes <= selection.minimumMinutes)
-      ) {
-        matches = false
-        break
-      }
+    if (destinationMatchesSelection(fields, cellIndex, selection)) {
+      mask[cellIndex] = 1
     }
-    if (matches) mask[cellIndex] = 1
   }
   return mask
 }
