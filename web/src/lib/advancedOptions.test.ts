@@ -19,8 +19,19 @@ describe('advancedOptionsReducer', () => {
     expect(percentage).toEqual({
       intervalMinutes: 5,
       selectionMode: 'between',
+      minimumMinutes: 15,
       showAreaPercentage: true,
     })
+  })
+
+  it('remembers the lower range bound independently', () => {
+    const next = advancedOptionsReducer(DEFAULT_ADVANCED_OPTIONS, {
+      type: 'minimumMinutesChanged',
+      minimumMinutes: 30,
+    })
+
+    expect(next.minimumMinutes).toBe(30)
+    expect(next.selectionMode).toBe('within')
   })
 
   it('does not mutate the previous value', () => {

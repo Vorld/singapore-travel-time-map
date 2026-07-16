@@ -4,59 +4,93 @@ import { UNREACHABLE, type Meta } from '../lib/data'
 import { heatmapBands } from '../lib/heatmap'
 import { maxAcrossStarts } from '../lib/multistart'
 import type { Start } from '../lib/starts'
+import {
+  DEFAULT_MAXIMUM_MINUTES,
+  DEFAULT_MINIMUM_MINUTES,
+  travelTimeSelectionArea,
+  type TravelTimeSelection,
+} from '../lib/timeSelection'
 import type { UrlView } from '../lib/url'
 
 export function useTravelGeometry(
   meta: Meta | null,
   starts: readonly Start[],
-  minutes: number,
+  selection: TravelTimeSelection,
   view: UrlView,
 ) {
-  const activeTravelTimes = useMemo(() => {
-    if (starts.length === 0) return null
-    if (starts.length === 1) return starts[0].travelTimes
-    return maxAcrossStarts(starts.map((start) => start.travelTimes))
-  }, [starts])
-  const shownMinutes = useAnimatedMinutes(activeTravelTimes, minutes)
+  const travelTimeFields = useMemo(
+    () => starts.map((start) => start.travelTimes),
+    [starts],
+  )
+  const sharedTravelTimes = useMemo(() => {
+    if (travelTimeFields.length === 0) return null
+    if (travelTimeFields.length === 1) return travelTimeFields[0]
+    return maxAcrossStarts(travelTimeFields)
+  }, [travelTimeFields])
+  const shownSelection = useAnimatedSelection(sharedTravelTimes, selection)
 
   const boundary = useMemo(
     () =>
-      meta && activeTravelTimes
-        ? reachableArea(meta.grid, activeTravelTimes, shownMinutes)
+      meta && travelTimeFields.length > 0
+        ? travelTimeSelectionArea(meta.grid, travelTimeFields, shownSelection)
         : null,
-    [activeTravelTimes, meta, shownMinutes],
+    [meta, shownSelection, travelTimeFields],
   )
-  const boundaryAtSelectedMinutes = useMemo(
+  const boundaryAtSelection = useMemo(
     () =>
-      meta && activeTravelTimes ? reachableArea(meta.grid, activeTravelTimes, minutes) : null,
-    [activeTravelTimes, meta, minutes],
+      meta && travelTimeFields.length > 0
+        ? travelTimeSelectionArea(meta.grid, travelTimeFields, selection)
+        : null,
+    [meta, selection, travelTimeFields],
   )
 
   const heatmapRequested = view === 'heatmap'
   const heatmap = useMemo(
     () =>
-      heatmapRequested && meta && activeTravelTimes
-        ? heatmapBands(meta.grid, activeTravelTimes)
+      heatmapRequested && meta && sharedTravelTimes
+        ? heatmapBands(meta.grid, sharedTravelTimes)
         : null,
-    [activeTravelTimes, heatmapRequested, meta],
+    [heatmapRequested, meta, sharedTravelTimes],
   )
   const frontier = useMemo(
     () =>
-      heatmapRequested && meta && activeTravelTimes
-        ? reachableArea(meta.grid, activeTravelTimes, UNREACHABLE - 1)
+      heatmapRequested && meta && sharedTravelTimes
+        ? reachableArea(meta.grid, sharedTravelTimes, UNREACHABLE - 1)
         : null,
-    [activeTravelTimes, heatmapRequested, meta],
+    [heatmapRequested, meta, sharedTravelTimes],
   )
 
-  return { boundary, boundaryAtSelectedMinutes, heatmapRequested, heatmap, frontier }
+  return { boundary, boundaryAtSelection, heatmapRequested, heatmap, frontier }
 }
 
-function useAnimatedMinutes(travelTimes: Uint8Array | null, minutes: number): number {
-  const [shownMinutes, setShownMinutes] = useState(45)
-  const shownMinutesRef = useRef(45)
+const INITIAL_SELECTION: TravelTimeSelection = {
+  mode: 'within',
+  minimumMinutes: DEFAULT_MINIMUM_MINUTES,
+  maximumMinutes: DEFAULT_MAXIMUM_MINUTES,
+}
+
+function useAnimatedSelection(
+  travelTimes: Uint8Array | null,
+  selection: TravelTimeSelection,
+): TravelTimeSelection {
+  const [shownSelection, setShownSelection] = useState(INITIAL_SELECTION)
+  const shownSelectionRef = useRef(INITIAL_SELECTION)
   const previousTravelTimesRef = useRef<Uint8Array | null>(null)
 
   useEffect(() => {
+    function commit(next: TravelTimeSelection) {
+      const current = shownSelectionRef.current
+      if (
+        current.mode === next.mode &&
+        current.minimumMinutes === next.minimumMinutes &&
+        current.maximumMinutes === next.maximumMinutes
+      ) {
+        return
+      }
+      shownSelectionRef.current = next
+      setShownSelection(next)
+    }
+
     if (!travelTimes) {
       previousTravelTimesRef.current = null
       return
@@ -64,28 +98,53 @@ function useAnimatedMinutes(travelTimes: Uint8Array | null, minutes: number): nu
 
     const isNewOrigin = previousTravelTimesRef.current !== travelTimes
     previousTravelTimesRef.current = travelTimes
-    const from = isNewOrigin ? 0 : shownMinutesRef.current
+    const modeChanged = shownSelectionRef.current.mode !== selection.mode
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      shownMinutesRef.current = minutes
-      setShownMinutes(minutes)
+      commit(selection)
       return
     }
-    if (from === minutes) return
+
+    // Changing the question should not visually imply a continuous threshold move.
+    if (modeChanged && !isNewOrigin) {
+      commit(selection)
+      return
+    }
+
+    const from: TravelTimeSelection = isNewOrigin
+      ? {
+          ...selection,
+          maximumMinutes: selection.mode === 'between' ? selection.minimumMinutes : 0,
+        }
+      : shownSelectionRef.current
+    if (
+      from.minimumMinutes === selection.minimumMinutes &&
+      from.maximumMinutes === selection.maximumMinutes
+    ) {
+      commit(selection)
+      return
+    }
 
     const duration = 350
     const startedAt = performance.now()
-    shownMinutesRef.current = from
-    setShownMinutes(from)
+    commit(from)
     let frame = requestAnimationFrame(function step(now: number) {
       const progress = Math.min((now - startedAt) / duration, 1)
       const eased = 1 - (1 - progress) ** 3
-      shownMinutesRef.current = from + (minutes - from) * eased
-      setShownMinutes(shownMinutesRef.current)
+      const next = {
+        mode: selection.mode,
+        minimumMinutes:
+          from.minimumMinutes +
+          (selection.minimumMinutes - from.minimumMinutes) * eased,
+        maximumMinutes:
+          from.maximumMinutes +
+          (selection.maximumMinutes - from.maximumMinutes) * eased,
+      }
+      commit(next)
       if (progress < 1) frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
-  }, [minutes, travelTimes])
+  }, [selection, travelTimes])
 
-  return shownMinutes
+  return shownSelection
 }

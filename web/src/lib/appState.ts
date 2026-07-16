@@ -5,6 +5,13 @@ import {
   type AdvancedOptionsValue,
 } from './advancedOptions'
 import { MAX_STARTS, type Start } from './starts'
+import {
+  boundsForBetweenMode,
+  clampBetweenMaximum,
+  clampBetweenMinimum,
+  normalizedMaximumMinutes,
+  type TravelTimeSelectionMode,
+} from './timeSelection'
 import type { UrlView } from './url'
 
 export type Status = 'idle' | 'loading' | 'ready' | 'error'
@@ -22,7 +29,13 @@ export interface AppState {
 }
 
 export type AppAction =
-  | { type: 'bootstrapStarted'; minutes: number; view: UrlView }
+  | {
+      type: 'bootstrapStarted'
+      minutes: number
+      view: UrlView
+      selectionMode: TravelTimeSelectionMode
+      minimumMinutes: number
+    }
   | { type: 'bootstrapSucceeded'; starts: Start[] }
   | { type: 'startLoadStarted'; index: number }
   | { type: 'startLoadSucceeded'; index: number; start: Start }
@@ -50,13 +63,7 @@ export const INITIAL_APP_STATE: AppState = {
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'bootstrapStarted':
-      return {
-        ...state,
-        minutes: action.minutes,
-        view: action.view,
-        status: 'loading',
-        error: '',
-      }
+      return beginBootstrap(state, action)
     case 'bootstrapSucceeded':
       return finishBootstrap(state, action.starts)
     case 'startLoadStarted':
@@ -80,14 +87,83 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'removeStart':
       return removeStart(state, action.index)
     case 'setMinutes':
-      return { ...state, minutes: action.minutes }
+      return setMaximumMinutes(state, action.minutes)
     case 'toggleView':
       return { ...state, view: state.view === 'heatmap' ? 'reach' : 'heatmap' }
     case 'advancedOptionsChanged':
-      return {
-        ...state,
-        advancedOptions: advancedOptionsReducer(state.advancedOptions, action.action),
-      }
+      return applyAdvancedOptionsAction(state, action.action)
+  }
+}
+
+function beginBootstrap(
+  state: AppState,
+  action: Extract<AppAction, { type: 'bootstrapStarted' }>,
+): AppState {
+  const bounds =
+    action.selectionMode === 'between'
+      ? boundsForBetweenMode(action.minimumMinutes, action.minutes)
+      : {
+          minimumMinutes: action.minimumMinutes,
+          maximumMinutes: normalizedMaximumMinutes(action.minutes),
+        }
+
+  return {
+    ...state,
+    minutes: bounds.maximumMinutes,
+    view: action.view,
+    status: 'loading',
+    error: '',
+    advancedOptions: {
+      ...state.advancedOptions,
+      selectionMode: action.selectionMode,
+      minimumMinutes: bounds.minimumMinutes,
+    },
+  }
+}
+
+function setMaximumMinutes(state: AppState, minutes: number): AppState {
+  const normalizedMinutes = normalizedMaximumMinutes(minutes)
+  return {
+    ...state,
+    minutes:
+      state.advancedOptions.selectionMode === 'between'
+        ? clampBetweenMaximum(normalizedMinutes, state.advancedOptions.minimumMinutes)
+        : normalizedMinutes,
+  }
+}
+
+function applyAdvancedOptionsAction(
+  state: AppState,
+  action: AdvancedOptionsAction,
+): AppState {
+  if (action.type === 'selectionModeChanged' && action.selectionMode === 'between') {
+    const bounds = boundsForBetweenMode(state.advancedOptions.minimumMinutes, state.minutes)
+    return {
+      ...state,
+      minutes: bounds.maximumMinutes,
+      advancedOptions: {
+        ...advancedOptionsReducer(state.advancedOptions, action),
+        minimumMinutes: bounds.minimumMinutes,
+      },
+    }
+  }
+
+  if (
+    action.type === 'minimumMinutesChanged' &&
+    state.advancedOptions.selectionMode === 'between'
+  ) {
+    return {
+      ...state,
+      advancedOptions: advancedOptionsReducer(state.advancedOptions, {
+        ...action,
+        minimumMinutes: clampBetweenMinimum(action.minimumMinutes, state.minutes),
+      }),
+    }
+  }
+
+  return {
+    ...state,
+    advancedOptions: advancedOptionsReducer(state.advancedOptions, action),
   }
 }
 

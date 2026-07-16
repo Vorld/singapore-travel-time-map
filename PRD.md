@@ -327,7 +327,7 @@ Adding people should feel as simple as setting the first location. A shared
 link preserves all starting points and the selected time. The single-start
 experience remains the default and must stay as simple as before.
 
-## 20. Advanced Options (Planned)
+## 20. Advanced Options (Partially Shipped)
 
 Advanced options let users refine the existing travel-time question without
 turning the product into a journey planner. They are optional and secondary to
@@ -340,26 +340,38 @@ The defaults are:
 * Destinations within the selected travel time
 * Reachable-area percentage hidden
 
-### 20.1 Slider Interval
+Travel-time selection (§20.2) is shipped. Slider interval (§20.1) and
+reachable-area percentage (§20.3) currently expose preview controls that remember
+their values but do not yet change the primary slider or map result.
+
+### 20.1 Slider Interval (Preview)
 
 The user can choose a 1 minute, 5 minute, or 15 minute interval for the
 travel-time selector. This changes the available increments, not the meaning or
 accuracy of the travel-time estimate. Changing the interval must leave the
 selected travel time valid and clearly displayed.
 
-### 20.2 Travel-Time Selection
+### 20.2 Travel-Time Selection (Shipped)
 
 The user can choose between two ways of defining a boundary result:
 
 * **Within** — destinations whose estimated travel time is no more than the
   selected limit. This is the default.
-* **Between** — destinations whose estimated travel time falls between a lower
-  and upper limit. The lower limit must be less than the upper limit.
+* **Between** — destinations whose estimated travel time is greater than the lower
+  limit and no more than the upper limit: `lower < time <= upper`.
 
-With multiple starting points, the selected rule applies to the shared result
-using the same all-starts interpretation described in §19.
+Between uses the existing 15-minute stops. Its primary control has a lower and an
+upper handle that cannot cross. The lower bound defaults to 15 minutes and is
+remembered when switching back to Within. If Between is selected while the upper
+bound is 15 minutes, the upper bound moves to 30 minutes to create the smallest
+valid range. The upper bound continues to determine the boundary colour.
 
-### 20.3 Reachable-Area Percentage
+With multiple starting points, **every start independently** must satisfy the
+selected predicate at a destination. An empty Between result shows feedback for
+both single- and multi-start maps. A shared Between result stores the lower bound
+as `from=<minutes>`; the existing `t` parameter remains the upper bound.
+
+### 20.3 Reachable-Area Percentage (Preview)
 
 The user can optionally show an estimated percentage of Singapore that matches
 the current boundary result. The value should update when the starting points,
@@ -371,6 +383,11 @@ available, the product must not show a stale or guessed percentage.
 Advanced options refine Boundary Mode. Heatmap Mode remains the whole-island
 travel-time view described in §18. Switching views must preserve advanced
 selections so they are still present when the user returns to Boundary Mode.
+
+While Heatmap Mode is active, the advanced controls are disabled and explain that
+they apply to Boundary Mode. Heatmap geometry, colours, legend, and frontier do not
+change in response to Between state. Shared Heatmap links may still carry `from` so
+the range is restored on return to Boundary Mode.
 
 Any advanced option that affects the displayed result must be preserved in a
 shared link. Advanced options must remain visually secondary to the map and the

@@ -598,7 +598,7 @@ body {
   margin-bottom: 0.25rem;
 }
 
-.time-slider-header label {
+.time-slider-heading {
   font-family: var(--font-signage);
   font-weight: 500;
   font-size: 0.9375rem;
@@ -718,8 +718,8 @@ body {
 }
 
 .time-track-fill {
-  left: 14px;
-  width: calc(var(--p) * (100% - 28px));
+  left: calc(14px + var(--p-start) * (100% - 28px));
+  width: calc((var(--p-end) - var(--p-start)) * (100% - 28px));
   background: var(--accent);
   transition: background-color 200ms ease-out;
 }
@@ -757,6 +757,39 @@ body {
   -webkit-appearance: none;
   background: none;
   cursor: pointer;
+}
+
+/* Two native range inputs share the same visual track. Only their thumbs accept
+   pointers, while each full input remains keyboard-focusable and screen-reader
+   accessible. The upper handle sits above the lower one when their hit areas meet. */
+.time-track.is-between input {
+  pointer-events: none;
+}
+
+.time-track.is-between input::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+
+.time-track.is-between input::-moz-range-thumb {
+  pointer-events: auto;
+}
+
+.time-range-minimum {
+  z-index: 2;
+}
+
+.time-range-maximum {
+  z-index: 3;
+}
+
+.time-track input::-webkit-slider-runnable-track {
+  border: 0;
+  background: transparent;
+}
+
+.time-track input::-moz-range-track {
+  border: 0;
+  background: transparent;
 }
 
 /* Thumb: interchange-station roundel */
@@ -1010,6 +1043,17 @@ body {
   scrollbar-gutter: stable;
 }
 
+.advanced-options-mode-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: var(--surface-raise);
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .advanced-options-section {
   min-inline-size: 0;
   margin: 0;
@@ -1098,6 +1142,14 @@ body {
   outline-offset: 2px;
 }
 
+.advanced-options-segment input:disabled {
+  cursor: not-allowed;
+}
+
+.advanced-options-segment input:disabled + span {
+  opacity: 0.5;
+}
+
 .advanced-options-switch-row {
   min-height: 2.75rem;
   display: flex;
@@ -1180,6 +1232,18 @@ body {
 .advanced-options-switch input:focus-visible + .advanced-options-switch-track {
   outline: 2px solid var(--focus-color, var(--accent));
   outline-offset: 2px;
+}
+
+.advanced-options-switch:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.advanced-options-switch input:disabled {
+  cursor: not-allowed;
+}
+
+.advanced-options-switch input:disabled + .advanced-options-switch-track {
+  opacity: 0.5;
 }
 
 .advanced-options-placeholder {

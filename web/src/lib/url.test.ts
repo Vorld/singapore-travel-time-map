@@ -12,6 +12,8 @@ describe('parseUrlState', () => {
       cellIds: [12, 34, 56],
       point: null,
       minutes: 60,
+      selectionMode: 'within',
+      minimumMinutes: 15,
       view: 'heatmap',
     })
   })
@@ -21,6 +23,8 @@ describe('parseUrlState', () => {
       cellIds: [],
       point: { lat: 1.3, lng: 103.8 },
       minutes: 30,
+      selectionMode: 'within',
+      minimumMinutes: 15,
       view: 'reach',
     })
   })
@@ -29,27 +33,63 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?s=9&t=22')?.minutes).toBe(45)
   })
 
+  it('restores Between mode only from a valid lower bound', () => {
+    expect(parseUrlState('?s=9&t=75&from=30')).toMatchObject({
+      minutes: 75,
+      selectionMode: 'between',
+      minimumMinutes: 30,
+    })
+    expect(parseUrlState('?s=9&t=30&from=30')).toMatchObject({
+      selectionMode: 'within',
+      minimumMinutes: 15,
+    })
+    expect(parseUrlState('?s=9&t=30&from=22')).toMatchObject({
+      selectionMode: 'within',
+      minimumMinutes: 15,
+    })
+  })
+
   it('caps starts at four', () => {
     expect(parseUrlState('?s=1,2,3,4,5')?.cellIds).toEqual([1, 2, 3, 4])
   })
 })
 
 describe('serializeUrlState', () => {
+  const within = (maximumMinutes: number) => ({
+    mode: 'within' as const,
+    minimumMinutes: 15,
+    maximumMinutes,
+  })
+
   it('omits URL state before any start exists', () => {
-    expect(serializeUrlState([], 45, 'reach')).toBe('')
+    expect(serializeUrlState([], within(45), 'reach')).toBe('')
   })
 
   it('serializes starts in numbering order', () => {
-    expect(serializeUrlState([{ cellId: 7 }, { cellId: 3 }], 75, 'reach')).toBe('s=7%2C3&t=75')
+    expect(serializeUrlState([{ cellId: 7 }, { cellId: 3 }], within(75), 'reach')).toBe(
+      's=7%2C3&t=75',
+    )
   })
 
   it('preserves single-start heatmap view', () => {
-    expect(serializeUrlState([{ cellId: 7 }], 45, 'heatmap')).toBe('s=7&t=45&view=heat')
+    expect(serializeUrlState([{ cellId: 7 }], within(45), 'heatmap')).toBe(
+      's=7&t=45&view=heat',
+    )
   })
 
   it('preserves multi-start heatmap view', () => {
-    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], 45, 'heatmap')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], within(45), 'heatmap')).toBe(
       's=7%2C8&t=45&view=heat',
     )
+  })
+
+  it('serializes the lower bound in Between mode, including Heatmap links', () => {
+    expect(
+      serializeUrlState(
+        [{ cellId: 7 }],
+        { mode: 'between', minimumMinutes: 30, maximumMinutes: 75 },
+        'heatmap',
+      ),
+    ).toBe('s=7&t=75&from=30&view=heat')
   })
 })

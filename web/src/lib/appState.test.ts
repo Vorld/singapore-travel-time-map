@@ -24,7 +24,13 @@ describe('appReducer bootstrap', () => {
   it('starts URL hydration with the requested time and view', () => {
     const state = appReducer(
       { ...INITIAL_APP_STATE, status: 'error', error: 'old error' },
-      { type: 'bootstrapStarted', minutes: 60, view: 'heatmap' },
+      {
+        type: 'bootstrapStarted',
+        minutes: 60,
+        view: 'heatmap',
+        selectionMode: 'within',
+        minimumMinutes: 15,
+      },
     )
 
     expect(state).toMatchObject({
@@ -214,5 +220,74 @@ describe('appReducer view controls', () => {
     expect(state.starts).toBe(original.starts)
     expect(state.minutes).toBe(original.minutes)
     expect(state.view).toBe(original.view)
+  })
+
+  it('creates a valid range when Between is selected at the first time stop', () => {
+    const state = appReducer(
+      { ...INITIAL_APP_STATE, minutes: 15 },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'selectionModeChanged', selectionMode: 'between' },
+      },
+    )
+
+    expect(state.minutes).toBe(30)
+    expect(state.advancedOptions).toMatchObject({
+      selectionMode: 'between',
+      minimumMinutes: 15,
+    })
+  })
+
+  it('clamps the active range handle and remembers the lower bound in Within mode', () => {
+    const between = {
+      ...INITIAL_APP_STATE,
+      minutes: 60,
+      advancedOptions: {
+        ...INITIAL_APP_STATE.advancedOptions,
+        selectionMode: 'between' as const,
+        minimumMinutes: 30,
+      },
+    }
+    const lowerClamped = appReducer(between, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'minimumMinutesChanged', minimumMinutes: 75 },
+    })
+    const upperClamped = appReducer(between, { type: 'setMinutes', minutes: 15 })
+    const within = appReducer(between, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'selectionModeChanged', selectionMode: 'within' },
+    })
+    const restored = appReducer(within, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'selectionModeChanged', selectionMode: 'between' },
+    })
+
+    expect(lowerClamped.advancedOptions.minimumMinutes).toBe(45)
+    expect(lowerClamped.minutes).toBe(60)
+    expect(upperClamped.advancedOptions.minimumMinutes).toBe(30)
+    expect(upperClamped.minutes).toBe(45)
+    expect(within).toMatchObject({
+      minutes: 60,
+      advancedOptions: { selectionMode: 'within', minimumMinutes: 30 },
+    })
+    expect(restored).toMatchObject({
+      minutes: 60,
+      advancedOptions: { selectionMode: 'between', minimumMinutes: 30 },
+    })
+  })
+
+  it('hydrates valid Between-mode bounds', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 75,
+      view: 'reach',
+      selectionMode: 'between',
+      minimumMinutes: 30,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 75,
+      advancedOptions: { selectionMode: 'between', minimumMinutes: 30 },
+    })
   })
 })

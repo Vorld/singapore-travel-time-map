@@ -110,6 +110,7 @@ singapore-travel-time-map/
             ├── heatmap.ts     ← builds cumulative travel-time bands
             ├── multistart.ts  ← combines multiple travel-time fields
             ├── startShapes.ts ← shared rail and map-marker shapes
+            ├── timeSelection.ts ← boundary predicates, range bounds, and masks
             ├── timeStops.ts   ← slider stops and colours
             ├── url.ts         ← parses and serializes shareable state
             └── onemap.ts      ← OneMap search client
@@ -274,6 +275,7 @@ uploads `meta.json` last with a short max-age.
 interface AdvancedOptionsValue {
   intervalMinutes: 1 | 5 | 15
   selectionMode: 'within' | 'between'
+  minimumMinutes: number
   showAreaPercentage: boolean
 }
 
@@ -282,7 +284,7 @@ interface AppState {
   focusedIndex: number         // start replaced by the next map/search selection
   placingIndex: number | null  // empty rail slot waiting for a selection
   loadingStartIndex: number | null
-  minutes: number
+  minutes: number              // upper bound in Between mode
   view: 'reach' | 'heatmap'
   status: 'idle' | 'loading' | 'ready' | 'error'
   error: string
@@ -290,16 +292,20 @@ interface AppState {
 }
 ```
 
-`appState.ts` owns transitions through a reducer and delegates nested advanced-option
-transitions to `advancedOptions.ts`. Dataset metadata and URL-hydration progress are
-local to `useAppBootstrap`; animated minutes and map geometry are derived by
-`useTravelGeometry` rather than stored twice.
+`appState.ts` owns transitions through a reducer and delegates ordinary nested
+advanced-option transitions to `advancedOptions.ts`. It also enforces the cross-state
+range invariant because the lower bound is nested while `minutes` remains the primary
+upper bound. `timeSelection.ts` owns the framework-free range normalization and the
+canonical selection mask used by geometry (and, later, area percentage). Dataset
+metadata and URL-hydration progress are local to `useAppBootstrap`; animated bounds
+and map geometry are derived by `useTravelGeometry` rather than stored twice.
 
-`url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>` and adds
-`&view=heat` when heatmap mode is active. It still accepts the older `lat`/`lng` and
-`starts` inputs when reading links. `useUrlSync` updates the address bar only after
-bootstrap has finished, so loading an existing link cannot overwrite it with empty
-state.
+`url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>`. Between
+mode adds `&from=<lowerMinutes>`; Heatmap mode adds `&view=heat`. A valid `from` below
+`t` restores Between mode, while missing or invalid `from` keeps the backward-compatible
+Within default. The parser still accepts the older `lat`/`lng` and `starts` inputs.
+`useUrlSync` updates the address bar only after bootstrap has finished, so loading an
+existing link cannot overwrite it with empty state.
 
 ### Flow
 
@@ -309,8 +315,10 @@ state.
    three reach the same `selectStart` action in `useStartActions`.
 4. `grid.ts` snaps coordinates to the nearest valid cell, then `data.ts` fetches
    `cells/{cellId}.bin` (~30 KB). Each loaded `Start` keeps that `Uint8Array` in memory.
-5. `useTravelGeometry` combines multiple fields when needed, thresholds the active
-   field through `contour.ts`, and builds heatmap bands through `heatmap.ts`.
+5. `useTravelGeometry` gives all origin fields to `timeSelection.ts` for Boundary
+   Mode. Within requires every field to be at most the upper bound; Between requires
+   every field to satisfy `lower < time <= upper`. It separately combines fields by
+   maximum for the unchanged Heatmap calculation and builds bands through `heatmap.ts`.
 6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
    markers. Slider changes recompute from memory; selecting or replacing a start is
    the only action that fetches another origin file.
@@ -324,5 +332,5 @@ state.
   one boundary (the shared reachable area for multiple starts). Heatmap mode shows
   coloured bands and an outer frontier; for multiple starts, bands use the maximum
   travel time at each destination so the colour represents the time everyone needs.
-- Controls: search box (top), time slider or heatmap legend (bottom,
-  thumb-reachable), and the start rail.
+- Controls: search box (top), one-handle Within slider or two-handle Between slider
+  (bottom, thumb-reachable), a static legend in Heatmap Mode, and the start rail.

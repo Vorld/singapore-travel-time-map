@@ -183,7 +183,7 @@ describe('App bootstrap', () => {
 })
 
 describe('App selection', () => {
-  it('keeps advanced-option previews isolated from the map, URL, and primary slider', async () => {
+  it('wires Between mode while keeping the other advanced previews isolated', async () => {
     window.history.replaceState(null, '', '/?s=0&t=60')
     fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
 
@@ -194,24 +194,53 @@ describe('App selection', () => {
     // snapshotting, so the identity checks compare post-settle geometry.
     await act(async () => {})
     const initialMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
-    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+    expect(
+      screen.getByRole('slider', { name: 'Travel time' }).getAttribute('aria-valuetext'),
+    ).toBe('within 60 minutes')
     expect(window.location.search).toBe('?s=0&t=60')
 
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
     fireEvent.click(screen.getByRole('radio', { name: '1 min' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Show area percentage' }))
 
-    const latestMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
-    expect(screen.getAllByRole('slider')).toHaveLength(1)
-    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('within 60 minutes')
+    const previewMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
     expect(window.location.search).toBe('?s=0&t=60')
     expect(fetchOriginMock).toHaveBeenCalledOnce()
-    expect(latestMapProps.starts).toBe(initialMapProps.starts)
-    expect(latestMapProps.boundary).toBe(initialMapProps.boundary)
-    expect(latestMapProps.heatmap).toBe(initialMapProps.heatmap)
-    expect(latestMapProps.frontier).toBe(initialMapProps.frontier)
-    expect(latestMapProps.areaColor).toBe(initialMapProps.areaColor)
+    expect(previewMapProps.starts).toBe(initialMapProps.starts)
+    expect(previewMapProps.boundary).toBe(initialMapProps.boundary)
+    expect(previewMapProps.heatmap).toBe(initialMapProps.heatmap)
+    expect(previewMapProps.frontier).toBe(initialMapProps.frontier)
+    expect(previewMapProps.areaColor).toBe(initialMapProps.areaColor)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
+
+    expect(screen.getAllByRole('slider')).toHaveLength(2)
+    expect(screen.getByText('15–60 min')).toBeTruthy()
+    expect(
+      screen.getByRole('slider', { name: 'Minimum travel time' }).getAttribute('aria-valuetext'),
+    ).toBe('more than 15 minutes')
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=15'))
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Minimum travel time' }), {
+      target: { value: '1' },
+    })
+
+    expect(screen.getByText('30–60 min')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'No places are more than 30 min and within 60 min of this start. Try widening the range.',
+      ),
+    ).toBeTruthy()
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=30'))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Within' }))
+    expect(screen.getAllByRole('slider')).toHaveLength(1)
+    expect(screen.queryByText(/No places are more than/)).toBeNull()
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60'))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
+    expect(screen.getByText('30–60 min')).toBeTruthy()
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=30'))
   })
 
   it('uses the heatmap accent without losing the selected travel time', async () => {

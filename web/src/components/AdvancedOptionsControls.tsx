@@ -8,18 +8,29 @@ import {
 
 interface AdvancedOptionsControlsProps {
   value: AdvancedOptionsValue
+  disabled: boolean
   onAction: (action: AdvancedOptionsAction) => void
 }
 
 const INTERVALS: readonly AdvancedIntervalMinutes[] = [1, 5, 15]
 const SELECTION_MODES: readonly AdvancedSelectionMode[] = ['within', 'between']
 
-export function AdvancedOptionsControls({ value, onAction }: AdvancedOptionsControlsProps) {
+export function AdvancedOptionsControls({
+  value,
+  disabled,
+  onAction,
+}: AdvancedOptionsControlsProps) {
   const idPrefix = useId()
 
   return (
-    <div className="advanced-options-body">
-      <fieldset className="advanced-options-section">
+    <div className={`advanced-options-body${disabled ? ' is-disabled' : ''}`}>
+      {disabled && (
+        <p className="advanced-options-mode-note" role="note">
+          These options apply to Boundary Mode. Return to Boundary Mode to edit them.
+        </p>
+      )}
+
+      <fieldset className="advanced-options-section" disabled={disabled}>
         <legend>Slider interval</legend>
         <p className="advanced-options-description">
           Choose the step size for travel-time selection.
@@ -31,6 +42,7 @@ export function AdvancedOptionsControls({ value, onAction }: AdvancedOptionsCont
                 type="radio"
                 name={`${idPrefix}-interval`}
                 value={interval}
+                disabled={disabled}
                 checked={value.intervalMinutes === interval}
                 onChange={() => onAction({ type: 'intervalChanged', intervalMinutes: interval })}
               />
@@ -40,10 +52,10 @@ export function AdvancedOptionsControls({ value, onAction }: AdvancedOptionsCont
         </div>
       </fieldset>
 
-      <fieldset className="advanced-options-section">
+      <fieldset className="advanced-options-section" disabled={disabled}>
         <legend>Travel-time selection</legend>
         <p className="advanced-options-description">
-          Choose whether to show destinations within a time or between two times.
+          Between excludes the lower limit and includes the upper limit.
         </p>
         <div className="advanced-options-segments">
           {SELECTION_MODES.map((mode) => (
@@ -52,6 +64,7 @@ export function AdvancedOptionsControls({ value, onAction }: AdvancedOptionsCont
                 type="radio"
                 name={`${idPrefix}-selection-mode`}
                 value={mode}
+                disabled={disabled}
                 checked={value.selectionMode === mode}
                 onChange={() => onAction({ type: 'selectionModeChanged', selectionMode: mode })}
               />
@@ -72,6 +85,7 @@ export function AdvancedOptionsControls({ value, onAction }: AdvancedOptionsCont
             <input
               type="checkbox"
               role="switch"
+              disabled={disabled}
               checked={value.showAreaPercentage}
               onChange={(event) =>
                 onAction({

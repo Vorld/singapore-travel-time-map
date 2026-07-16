@@ -29,7 +29,8 @@ For local data, place the generated dataset under `public/data/`. See the root
   and visible components without owning their implementation details.
 - `src/lib/` contains framework-free state transitions, geometry, URL handling,
   dataset decoding, and external-service clients. `appState.ts` is the reducer;
-  `starts.ts` is the shared start model.
+  `starts.ts` is the shared start model; `timeSelection.ts` owns boundary predicates,
+  range invariants, and the canonical destination mask.
 - `src/hooks/` owns React effects and async workflows: bootstrap, start selection,
   search, derived travel geometry, animation, URL synchronization, and the
   mobile sheet's pointer interaction.
@@ -43,8 +44,9 @@ The main flow is:
 1. `useAppBootstrap` loads metadata and restores starts from the URL.
 2. `useStartActions` snaps a map, search, or geolocation selection to the grid and
    loads its travel-time field.
-3. `appReducer` applies start, status, time, and view transitions.
-4. `useTravelGeometry` derives the reach boundary or heatmap from the loaded fields.
+3. `appReducer` applies start, status, time, range, and view transitions.
+4. `useTravelGeometry` derives the Within/Between boundary from every loaded field,
+   or the unchanged slowest-time heatmap from their byte-wise maximum.
 5. `App` passes that state to `MapView` and the controls; `useUrlSync` keeps the
    share link current.
 

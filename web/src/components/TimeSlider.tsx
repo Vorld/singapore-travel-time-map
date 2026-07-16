@@ -1,10 +1,14 @@
 import type { CSSProperties } from 'react'
 import { stopIndex, TIME_STOPS } from '../lib/timeStops'
 import { rampGradientStops } from '../lib/heatmap'
+import type { TravelTimeSelectionMode } from '../lib/timeSelection'
 
 interface Props {
   minutes: number
   onChange: (minutes: number) => void
+  selectionMode: TravelTimeSelectionMode
+  minimumMinutes: number
+  onMinimumChange: (minutes: number) => void
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
   startsCount: number
@@ -19,12 +23,19 @@ const LAST = TIME_STOPS[TIME_STOPS.length - 1].minutes
 export function TimeSlider({
   minutes,
   onChange,
+  selectionMode,
+  minimumMinutes,
+  onMinimumChange,
   heatmap,
   startsCount,
   onToggleHeatmap,
 }: Props) {
   const index = stopIndex(minutes)
-  const progress = index / (TIME_STOPS.length - 1)
+  const minimumIndex = stopIndex(minimumMinutes)
+  const isBetween = selectionMode === 'between'
+  const startIndex = isBetween ? minimumIndex : 0
+  const startProgress = startIndex / (TIME_STOPS.length - 1)
+  const endProgress = index / (TIME_STOPS.length - 1)
   const isSharedHeatmap = heatmap && startsCount >= 2
   const title = isSharedHeatmap ? 'Longest travel time' : 'Travel time'
   const legendLabel = isSharedHeatmap
@@ -56,11 +67,16 @@ export function TimeSlider({
               <circle cx="9" cy="9" r="1.4" fill="currentColor" />
             </svg>
           </button>
-          <label htmlFor="time-range">{title}</label>
+          <span className="time-slider-heading">{title}</span>
         </div>
         {!heatmap && (
-          <output htmlFor="time-range" className="time-value">
-            {TIME_STOPS[index].minutes} min
+          <output
+            htmlFor={isBetween ? 'time-range-minimum time-range-maximum' : 'time-range'}
+            className="time-value"
+          >
+            {isBetween
+              ? `${TIME_STOPS[minimumIndex].minutes}–${TIME_STOPS[index].minutes} min`
+              : `${TIME_STOPS[index].minutes} min`}
           </output>
         )}
       </div>
@@ -75,25 +91,61 @@ export function TimeSlider({
           />
         </div>
       ) : (
-        <div className="time-track" style={{ '--p': progress } as CSSProperties}>
+        <div
+          className={`time-track${isBetween ? ' is-between' : ''}`}
+          style={
+            {
+              '--p-start': startProgress,
+              '--p-end': endProgress,
+            } as CSSProperties
+          }
+        >
           <div className="time-track-line" />
           <div className="time-track-fill" />
           {TIME_STOPS.map((stop, i) => (
             <div
               key={stop.minutes}
-              className={i <= index ? 'time-tick reached' : 'time-tick'}
+              className={
+                i >= startIndex && i <= index ? 'time-tick reached' : 'time-tick'
+              }
               style={{ '--t': i / (TIME_STOPS.length - 1) } as CSSProperties}
             />
           ))}
+          {isBetween && (
+            <input
+              id="time-range-minimum"
+              className="time-range-minimum"
+              type="range"
+              min={0}
+              max={TIME_STOPS.length - 1}
+              step={1}
+              value={minimumIndex}
+              aria-label="Minimum travel time"
+              aria-valuemax={index - 1}
+              aria-valuetext={`more than ${TIME_STOPS[minimumIndex].minutes} minutes`}
+              onChange={(event) =>
+                onMinimumChange(TIME_STOPS[Number(event.target.value)].minutes)
+              }
+            />
+          )}
           <input
-            id="time-range"
+            id={isBetween ? 'time-range-maximum' : 'time-range'}
+            className={isBetween ? 'time-range-maximum' : undefined}
             type="range"
             min={0}
             max={TIME_STOPS.length - 1}
             step={1}
             value={index}
-            aria-valuetext={`within ${TIME_STOPS[index].minutes} minutes`}
-            onChange={(e) => onChange(TIME_STOPS[Number(e.target.value)].minutes)}
+            aria-label={isBetween ? 'Maximum travel time' : 'Travel time'}
+            aria-valuemin={isBetween ? minimumIndex + 1 : undefined}
+            aria-valuetext={
+              isBetween
+                ? `up to ${TIME_STOPS[index].minutes} minutes`
+                : `within ${TIME_STOPS[index].minutes} minutes`
+            }
+            onChange={(event) =>
+              onChange(TIME_STOPS[Number(event.target.value)].minutes)
+            }
           />
         </div>
       )}

@@ -26,7 +26,13 @@ export function useAppBootstrap(dispatch: Dispatch<AppAction>) {
           return
         }
 
-        dispatch({ type: 'bootstrapStarted', minutes: initial.minutes, view: initial.view })
+        dispatch({
+          type: 'bootstrapStarted',
+          minutes: initial.minutes,
+          view: initial.view,
+          selectionMode: initial.selectionMode,
+          minimumMinutes: initial.minimumMinutes,
+        })
         try {
           const starts =
             initial.cellIds.length > 0

@@ -1,5 +1,12 @@
-import { TIME_STOPS } from './timeStops'
 import { MAX_STARTS } from './starts'
+import {
+  boundsForBetweenMode,
+  DEFAULT_MINIMUM_MINUTES,
+  isTravelTimeStop,
+  normalizedMaximumMinutes,
+  type TravelTimeSelection,
+  type TravelTimeSelectionMode,
+} from './timeSelection'
 
 export type UrlView = 'reach' | 'heatmap'
 
@@ -7,13 +14,13 @@ export interface ParsedUrlState {
   cellIds: number[]
   point: { lat: number; lng: number } | null
   minutes: number
+  selectionMode: TravelTimeSelectionMode
+  minimumMinutes: number
   view: UrlView
 }
 
-const DEFAULT_MINUTES = 45
 function normalizedMinutes(raw: string | null): number {
-  const value = Number(raw)
-  return TIME_STOPS.some((stop) => stop.minutes === value) ? value : DEFAULT_MINUTES
+  return normalizedMaximumMinutes(Number(raw))
 }
 
 function parseCellIds(raw: string | null): number[] {
@@ -42,23 +49,37 @@ export function parseUrlState(search: string): ParsedUrlState | null {
   const point = hasPoint && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
 
   if (cellIds.length === 0 && !point) return null
+  const minutes = normalizedMinutes(params.get('t'))
+  const rawMinimumMinutes = params.has('from') ? Number(params.get('from')) : Number.NaN
+  const hasValidRange =
+    isTravelTimeStop(rawMinimumMinutes) && rawMinimumMinutes < minutes
   return {
     cellIds,
     point,
-    minutes: normalizedMinutes(params.get('t')),
+    minutes,
+    selectionMode: hasValidRange ? 'between' : 'within',
+    minimumMinutes: hasValidRange ? rawMinimumMinutes : DEFAULT_MINIMUM_MINUTES,
     view: parseView(params.get('view')),
   }
 }
 
 export function serializeUrlState(
   starts: readonly { cellId: number }[],
-  minutes: number,
+  selection: TravelTimeSelection,
   view: UrlView,
 ): string {
   if (starts.length === 0) return ''
   const params = new URLSearchParams()
+  const bounds =
+    selection.mode === 'between'
+      ? boundsForBetweenMode(selection.minimumMinutes, selection.maximumMinutes)
+      : {
+          minimumMinutes: selection.minimumMinutes,
+          maximumMinutes: normalizedMaximumMinutes(selection.maximumMinutes),
+        }
   params.set('s', starts.slice(0, MAX_STARTS).map((start) => start.cellId).join(','))
-  params.set('t', String(normalizedMinutes(String(minutes))))
+  params.set('t', String(bounds.maximumMinutes))
+  if (selection.mode === 'between') params.set('from', String(bounds.minimumMinutes))
   if (view === 'heatmap') params.set('view', 'heat')
   return params.toString()
 }

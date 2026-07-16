@@ -60,7 +60,13 @@ function installMatchMedia(initialDesktop: boolean, reducedMotion = true) {
   }
 }
 
-function Harness({ onOutsideAction }: { onOutsideAction?: () => void }) {
+function Harness({
+  onOutsideAction,
+  disabled = false,
+}: {
+  onOutsideAction?: () => void
+  disabled?: boolean
+}) {
   const [value, setValue] = useState<AdvancedOptionsValue>(DEFAULT_ADVANCED_OPTIONS)
 
   return (
@@ -70,6 +76,7 @@ function Harness({ onOutsideAction }: { onOutsideAction?: () => void }) {
       </button>
       <AdvancedOptions
         value={value}
+        disabled={disabled}
         onAction={(action) => setValue((current) => advancedOptionsReducer(current, action))}
       >
         <input type="range" aria-label="Test time slider" data-testid="time-track" />
@@ -334,6 +341,23 @@ describe('AdvancedOptions', () => {
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
       true,
     )
+  })
+
+  it('explains and disables boundary controls in Heatmap mode', () => {
+    installMatchMedia(true)
+    render(<Harness disabled />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
+
+    expect(
+      screen.getByText(
+        'These options apply to Boundary Mode. Return to Boundary Mode to edit them.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Between' }).disabled).toBe(true)
+    expect(
+      screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).disabled,
+    ).toBe(true)
   })
 
   it('closes at the responsive breakpoint and preserves preview selections', async () => {

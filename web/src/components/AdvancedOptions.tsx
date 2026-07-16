@@ -5,14 +5,22 @@ import { AdvancedOptionsControls } from './AdvancedOptionsControls'
 
 interface AdvancedOptionsProps {
   value: AdvancedOptionsValue
+  disabled?: boolean
   onAction: (action: AdvancedOptionsAction) => void
   children: ReactNode
 }
 
-export function AdvancedOptions({ value, onAction, children }: AdvancedOptionsProps) {
+export function AdvancedOptions({
+  value,
+  disabled = false,
+  onAction,
+  children,
+}: AdvancedOptionsProps) {
   return (
     <AdvancedOptionsContainer
-      controls={<AdvancedOptionsControls value={value} onAction={onAction} />}
+      controls={
+        <AdvancedOptionsControls value={value} disabled={disabled} onAction={onAction} />
+      }
     >
       {children}
     </AdvancedOptionsContainer>
