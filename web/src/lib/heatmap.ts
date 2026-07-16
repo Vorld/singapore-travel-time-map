@@ -1,88 +1,14 @@
-// Heatmap view: colour the whole reachable field with fine, smooth travel-time bands.
-// TIME_STOPS supplies the ramp anchors, so each colour means the same number of
-// minutes in the slider and on the map. The map and legend both interpolate in OKLab.
+// Heatmap view: turn one travel-time field into fine, smooth colour bands.
 
 import type { Feature, FeatureCollection, MultiPolygon as GeoMultiPolygon } from 'geojson'
 import { difference, type MultiPolygon as ClipMultiPolygon } from 'polygon-clipping'
 import { maskToMultiPolygon } from './contour'
 import type { GridDef } from './grid'
-import { TIME_STOPS } from './timeStops'
+import { rampColor, TIME_STOPS } from './travelTimeColors'
 
 const BAND_STEP = 5 // minutes per band; fine enough to read as continuous
 const RAMP_MAX = TIME_STOPS[TIME_STOPS.length - 1].minutes // last anchor (90)
-const RAMP_MIN = TIME_STOPS[0].minutes // first anchor (15)
 const REACHABLE_MAX = 254 // 255 = unreachable; everything <= 254 is reachable
-
-// ---- OKLab colour interpolation -------------------------------------------------
-
-type Triple = [number, number, number]
-
-function hexToRgb(hex: string): Triple {
-  const h = hex.replace('#', '')
-  const s = h.length === 3 ? h.replace(/./g, (c) => c + c) : h
-  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)]
-}
-
-const srgbToLinear = (c: number) => {
-  const x = c / 255
-  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
-}
-
-const linearToSrgb = (x: number) => {
-  const c = x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055
-  return Math.round(Math.min(1, Math.max(0, c)) * 255)
-}
-
-function rgbToOklab([r, g, b]: Triple): Triple {
-  const lr = srgbToLinear(r)
-  const lg = srgbToLinear(g)
-  const lb = srgbToLinear(b)
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ]
-}
-
-function oklabToHex([L, a, b]: Triple): string {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const r = linearToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s)
-  const g = linearToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s)
-  const bl = linearToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
-  return '#' + [r, g, bl].map((v) => v.toString(16).padStart(2, '0')).join('')
-}
-
-const ANCHORS = TIME_STOPS.map((stop) => ({
-  minutes: stop.minutes,
-  hex: stop.color,
-  lab: rgbToOklab(hexToRgb(stop.color)),
-}))
-
-/**
- * Colour for a travel time, interpolated through the TIME_STOPS ramp in OKLab.
- * Clamps below the first anchor (near colour) and above the last (far colour),
- * returning the exact anchor hex there so the end bands match the legend precisely.
- */
-export function rampColor(minutes: number): string {
-  if (minutes <= ANCHORS[0].minutes) return ANCHORS[0].hex
-  const last = ANCHORS[ANCHORS.length - 1]
-  if (minutes >= last.minutes) return last.hex
-  let i = 1
-  while (i < ANCHORS.length && ANCHORS[i].minutes < minutes) i++
-  const lo = ANCHORS[i - 1]
-  const hi = ANCHORS[i]
-  const t = (minutes - lo.minutes) / (hi.minutes - lo.minutes)
-  return oklabToHex([
-    lo.lab[0] + (hi.lab[0] - lo.lab[0]) * t,
-    lo.lab[1] + (hi.lab[1] - lo.lab[1]) * t,
-    lo.lab[2] + (hi.lab[2] - lo.lab[2]) * t,
-  ])
-}
 
 // ---- Band builder ---------------------------------------------------------------
 
@@ -162,15 +88,4 @@ export function heatmapBands(g: GridDef, travelTimes: Uint8Array): FeatureCollec
   }
 
   return { type: 'FeatureCollection', features }
-}
-
-/**
- * CSS gradient colour-stops for the legend bar, positioned so each anchor lands under
- * its slider tick. Interpolate with `in oklab` to match the map bands.
- */
-export function rampGradientStops(): string {
-  const span = RAMP_MAX - RAMP_MIN
-  return TIME_STOPS.map(
-    (stop) => `${stop.color} ${(((stop.minutes - RAMP_MIN) / span) * 100).toFixed(0)}%`,
-  ).join(', ')
 }

@@ -5,13 +5,18 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import { stopIndex, TIME_STOPS } from '../lib/timeStops'
-import { rampGradientStops } from '../lib/heatmap'
-import type { TravelTimeSelectionMode } from '../lib/timeSelection'
+import { rampGradientStops, TIME_STOPS } from '../lib/travelTimeColors'
+import {
+  MAXIMUM_MINUTES,
+  minimumMinutesForInterval,
+  type TravelTimeIntervalMinutes,
+  type TravelTimeSelectionMode,
+} from '../lib/timeSelection'
 
 interface Props {
   minutes: number
   onChange: (minutes: number) => void
+  intervalMinutes: TravelTimeIntervalMinutes
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
   onMinimumChange: (minutes: number) => void
@@ -145,6 +150,7 @@ function AnimatedTimeValue({
 export function TimeSlider({
   minutes,
   onChange,
+  intervalMinutes,
   selectionMode,
   minimumMinutes,
   onMinimumChange,
@@ -152,20 +158,29 @@ export function TimeSlider({
   startsCount,
   onToggleHeatmap,
 }: Props) {
-  const index = stopIndex(minutes)
-  const minimumIndex = stopIndex(minimumMinutes)
   const isBetween = selectionMode === 'between'
-  const startIndex = isBetween ? minimumIndex : 0
-  const startProgress = startIndex / (TIME_STOPS.length - 1)
-  const endProgress = index / (TIME_STOPS.length - 1)
+  const rangeMinimum = minimumMinutesForInterval(intervalMinutes)
+  const rangeSpan = MAXIMUM_MINUTES - rangeMinimum
+  const progressForMinutes = (value: number) =>
+    (value - rangeMinimum) / rangeSpan
+  const startMinutes = isBetween ? minimumMinutes : rangeMinimum
+  const startProgress = progressForMinutes(startMinutes)
+  const endProgress = progressForMinutes(minutes)
+  const boundaryLabels =
+    intervalMinutes === FIRST
+      ? TIME_STOPS.map((stop) => stop.minutes)
+      : [intervalMinutes, ...TIME_STOPS.map((stop) => stop.minutes)]
+  const labelMinutes = heatmap
+    ? TIME_STOPS.map((stop) => stop.minutes)
+    : boundaryLabels
   const isSharedHeatmap = heatmap && startsCount >= 2
   const title = isSharedHeatmap ? 'Longest travel time' : 'Travel time'
   const legendLabel = isSharedHeatmap
     ? `${title}, ${FIRST} to ${LAST}+ minutes`
     : `Travel-time legend, ${FIRST} to ${LAST}+ minutes`
   const displayedValue = isBetween
-    ? `${TIME_STOPS[minimumIndex].minutes}–${TIME_STOPS[index].minutes} min`
-    : `${TIME_STOPS[index].minutes} min`
+    ? `${minimumMinutes}–${minutes} min`
+    : `${minutes} min`
 
   return (
     <div className="time-slider plate">
@@ -226,59 +241,66 @@ export function TimeSlider({
         >
           <div className="time-track-line" />
           <div className="time-track-fill" />
-          {TIME_STOPS.map((stop, i) => (
+          {boundaryLabels.map((labelMinutes) => (
             <div
-              key={stop.minutes}
+              key={labelMinutes}
               className={
-                i >= startIndex && i <= index ? 'time-tick reached' : 'time-tick'
+                labelMinutes >= startMinutes && labelMinutes <= minutes
+                  ? 'time-tick reached'
+                  : 'time-tick'
               }
-              style={{ '--t': i / (TIME_STOPS.length - 1) } as CSSProperties}
+              style={{ '--t': progressForMinutes(labelMinutes) } as CSSProperties}
             />
           ))}
           <input
             id="time-range-minimum"
             className="time-range-minimum"
             type="range"
-            min={0}
-            max={TIME_STOPS.length - 1}
-            step={1}
-            value={minimumIndex}
+            min={rangeMinimum}
+            max={MAXIMUM_MINUTES}
+            step={intervalMinutes}
+            value={minimumMinutes}
             disabled={!isBetween}
             aria-hidden={!isBetween}
             tabIndex={isBetween ? 0 : -1}
             aria-label="Minimum travel time"
-            aria-valuemax={isBetween ? index - 1 : undefined}
-            aria-valuetext={`more than ${TIME_STOPS[minimumIndex].minutes} minutes`}
-            onChange={(event) =>
-              onMinimumChange(TIME_STOPS[Number(event.target.value)].minutes)
-            }
+            aria-valuemax={isBetween ? minutes - intervalMinutes : undefined}
+            aria-valuetext={`more than ${minimumMinutes} minutes`}
+            onChange={(event) => onMinimumChange(Number(event.target.value))}
           />
           <input
             id={isBetween ? 'time-range-maximum' : 'time-range'}
             className={isBetween ? 'time-range-maximum' : undefined}
             type="range"
-            min={0}
-            max={TIME_STOPS.length - 1}
-            step={1}
-            value={index}
+            min={rangeMinimum}
+            max={MAXIMUM_MINUTES}
+            step={intervalMinutes}
+            value={minutes}
             aria-label={isBetween ? 'Maximum travel time' : 'Travel time'}
-            aria-valuemin={isBetween ? minimumIndex + 1 : undefined}
+            aria-valuemin={isBetween ? minimumMinutes + intervalMinutes : undefined}
             aria-valuetext={
               isBetween
-                ? `up to ${TIME_STOPS[index].minutes} minutes`
-                : `within ${TIME_STOPS[index].minutes} minutes`
+                ? `up to ${minutes} minutes`
+                : `within ${minutes} minutes`
             }
-            onChange={(event) =>
-              onChange(TIME_STOPS[Number(event.target.value)].minutes)
-            }
+            onChange={(event) => onChange(Number(event.target.value))}
           />
         </div>
       )}
 
       <div className="time-labels">
-        {TIME_STOPS.map((stop, i) => (
-          <span key={stop.minutes} style={{ '--t': i / (TIME_STOPS.length - 1) } as CSSProperties}>
-            {heatmap && i === TIME_STOPS.length - 1 ? `${stop.minutes}+` : stop.minutes}
+        {labelMinutes.map((label, index) => (
+          <span
+            key={label}
+            style={
+              {
+                '--t': heatmap
+                  ? (label - FIRST) / (LAST - FIRST)
+                  : progressForMinutes(label),
+              } as CSSProperties
+            }
+          >
+            {heatmap && index === labelMinutes.length - 1 ? `${label}+` : label}
           </span>
         ))}
       </div>

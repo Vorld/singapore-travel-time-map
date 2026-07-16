@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { heatmapBands, rampColor, rampGradientStops } from './heatmap'
-import { TIME_STOPS } from './timeStops'
+import { heatmapBands } from './heatmap'
+import { TIME_STOPS } from './travelTimeColors'
 import { reachableArea } from './contour'
 import type { GridDef } from './grid'
 import type { MultiPolygon } from 'geojson'
 
 const NEAR = TIME_STOPS[0].color // red, 15 min
-const FAR = TIME_STOPS[TIME_STOPS.length - 1].color // brown, 90 min
 const isHex = (s: string) => /^#[0-9a-f]{6}$/.test(s)
 
 function ringArea(ring: number[][]): number {
@@ -28,37 +27,6 @@ function multiPolygonArea(geometry: MultiPolygon): number {
     0,
   )
 }
-
-describe('rampColor', () => {
-  it('clamps to the exact anchor hex at and beyond the ends', () => {
-    expect(rampColor(0)).toBe(NEAR)
-    expect(rampColor(15)).toBe(NEAR)
-    expect(rampColor(90)).toBe(FAR)
-    expect(rampColor(240)).toBe(FAR)
-  })
-
-  it('interpolates to a valid, distinct colour in between', () => {
-    const mid = rampColor(52)
-    expect(isHex(mid)).toBe(true)
-    expect(mid).not.toBe(NEAR)
-    expect(mid).not.toBe(FAR)
-  })
-
-  it('returns every configured anchor exactly', () => {
-    for (const stop of TIME_STOPS) expect(rampColor(stop.minutes)).toBe(stop.color)
-  })
-})
-
-describe('rampGradientStops', () => {
-  it('places every anchor under its slider tick (0%…100%)', () => {
-    const stops = rampGradientStops()
-    const expected = TIME_STOPS.map(
-      (stop, index) =>
-        `${stop.color} ${((index / (TIME_STOPS.length - 1)) * 100).toFixed(0)}%`,
-    ).join(', ')
-    expect(stops).toBe(expected)
-  })
-})
 
 describe('heatmapBands', () => {
   const g: GridDef = {

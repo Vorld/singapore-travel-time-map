@@ -30,6 +30,7 @@ export function useAppBootstrap(dispatch: Dispatch<AppAction>) {
           type: 'bootstrapStarted',
           minutes: initial.minutes,
           view: initial.view,
+          intervalMinutes: initial.intervalMinutes,
           selectionMode: initial.selectionMode,
           minimumMinutes: initial.minimumMinutes,
         })

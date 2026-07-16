@@ -1,9 +1,13 @@
 import { MAX_STARTS } from './starts'
 import {
   boundsForBetweenMode,
-  DEFAULT_MINIMUM_MINUTES,
-  isTravelTimeStop,
-  normalizedMaximumMinutes,
+  DEFAULT_INTERVAL_MINUTES,
+  DEFAULT_MAXIMUM_MINUTES,
+  isSelectableMinutes,
+  isTravelTimeIntervalMinutes,
+  minimumMinutesForInterval,
+  snapMinutesToInterval,
+  type TravelTimeIntervalMinutes,
   type TravelTimeSelection,
   type TravelTimeSelectionMode,
 } from './timeSelection'
@@ -14,13 +18,27 @@ export interface ParsedUrlState {
   cellIds: number[]
   point: { lat: number; lng: number } | null
   minutes: number
+  intervalMinutes: TravelTimeIntervalMinutes
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
   view: UrlView
 }
 
-function normalizedMinutes(raw: string | null): number {
-  return normalizedMaximumMinutes(Number(raw))
+function parseInterval(raw: string | null): TravelTimeIntervalMinutes {
+  const intervalMinutes = Number(raw)
+  return isTravelTimeIntervalMinutes(intervalMinutes)
+    ? intervalMinutes
+    : DEFAULT_INTERVAL_MINUTES
+}
+
+function parseMinutes(
+  raw: string | null,
+  intervalMinutes: TravelTimeIntervalMinutes,
+): number {
+  const minutes = Number(raw)
+  return isSelectableMinutes(minutes, intervalMinutes)
+    ? minutes
+    : DEFAULT_MAXIMUM_MINUTES
 }
 
 function parseCellIds(raw: string | null): number[] {
@@ -49,16 +67,21 @@ export function parseUrlState(search: string): ParsedUrlState | null {
   const point = hasPoint && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
 
   if (cellIds.length === 0 && !point) return null
-  const minutes = normalizedMinutes(params.get('t'))
+  const intervalMinutes = parseInterval(params.get('step'))
+  const minutes = parseMinutes(params.get('t'), intervalMinutes)
   const rawMinimumMinutes = params.has('from') ? Number(params.get('from')) : Number.NaN
   const hasValidRange =
-    isTravelTimeStop(rawMinimumMinutes) && rawMinimumMinutes < minutes
+    isSelectableMinutes(rawMinimumMinutes, intervalMinutes) &&
+    rawMinimumMinutes < minutes
   return {
     cellIds,
     point,
     minutes,
+    intervalMinutes,
     selectionMode: hasValidRange ? 'between' : 'within',
-    minimumMinutes: hasValidRange ? rawMinimumMinutes : DEFAULT_MINIMUM_MINUTES,
+    minimumMinutes: hasValidRange
+      ? rawMinimumMinutes
+      : minimumMinutesForInterval(intervalMinutes),
     view: parseView(params.get('view')),
   }
 }
@@ -66,20 +89,31 @@ export function parseUrlState(search: string): ParsedUrlState | null {
 export function serializeUrlState(
   starts: readonly { cellId: number }[],
   selection: TravelTimeSelection,
+  intervalMinutes: TravelTimeIntervalMinutes,
   view: UrlView,
 ): string {
   if (starts.length === 0) return ''
   const params = new URLSearchParams()
   const bounds =
     selection.mode === 'between'
-      ? boundsForBetweenMode(selection.minimumMinutes, selection.maximumMinutes)
+      ? boundsForBetweenMode(
+          selection.minimumMinutes,
+          selection.maximumMinutes,
+          intervalMinutes,
+        )
       : {
           minimumMinutes: selection.minimumMinutes,
-          maximumMinutes: normalizedMaximumMinutes(selection.maximumMinutes),
+          maximumMinutes: snapMinutesToInterval(
+            selection.maximumMinutes,
+            intervalMinutes,
+          ),
         }
   params.set('s', starts.slice(0, MAX_STARTS).map((start) => start.cellId).join(','))
   params.set('t', String(bounds.maximumMinutes))
   if (selection.mode === 'between') params.set('from', String(bounds.minimumMinutes))
+  if (intervalMinutes !== DEFAULT_INTERVAL_MINUTES) {
+    params.set('step', String(intervalMinutes))
+  }
   if (view === 'heatmap') params.set('view', 'heat')
   return params.toString()
 }

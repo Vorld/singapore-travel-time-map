@@ -317,7 +317,7 @@ describe('AdvancedOptions', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('updates controlled preview options and preserves them across close and reopen', () => {
+  it('updates controlled options and preserves them across close and reopen', () => {
     installMatchMedia(true)
     render(<Harness />)
 
@@ -360,7 +360,7 @@ describe('AdvancedOptions', () => {
     ).toBe(true)
   })
 
-  it('closes at the responsive breakpoint and preserves preview selections', async () => {
+  it('closes at the responsive breakpoint and preserves selections', async () => {
     const media = installMatchMedia(false)
     render(<Harness />)
 

@@ -111,7 +111,7 @@ singapore-travel-time-map/
             ├── multistart.ts  ← combines multiple travel-time fields
             ├── startShapes.ts ← shared rail and map-marker shapes
             ├── timeSelection.ts ← boundary predicates, range bounds, and masks
-            ├── timeStops.ts   ← slider stops and colours
+            ├── travelTimeColors.ts ← shared colour anchors and interpolation
             ├── url.ts         ← parses and serializes shareable state
             └── onemap.ts      ← OneMap search client
 ```
@@ -294,18 +294,21 @@ interface AppState {
 
 `appState.ts` owns transitions through a reducer and delegates ordinary nested
 advanced-option transitions to `advancedOptions.ts`. It also enforces the cross-state
-range invariant because the lower bound is nested while `minutes` remains the primary
-upper bound. `timeSelection.ts` owns the framework-free range normalization and the
-canonical selection mask used by geometry (and, later, area percentage). Dataset
+range and interval invariants because the interval and lower bound are nested while
+`minutes` remains the primary upper bound. `timeSelection.ts` owns the framework-free
+1–90, 5–90, and 15–90 minute grids, nearest-step normalization, Between constraints,
+and the canonical selection mask used by geometry (and, later, area percentage). Dataset
 metadata and URL-hydration progress are local to `useAppBootstrap`; animated bounds
 and map geometry are derived by `useTravelGeometry` rather than stored twice.
 
 `url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>`. Between
-mode adds `&from=<lowerMinutes>`; Heatmap mode adds `&view=heat`. A valid `from` below
-`t` restores Between mode, while missing or invalid `from` keeps the backward-compatible
-Within default. The parser still accepts the older `lat`/`lng` and `starts` inputs.
-`useUrlSync` updates the address bar only after bootstrap has finished, so loading an
-existing link cannot overwrite it with empty state.
+mode adds `&from=<lowerMinutes>`; non-default intervals add `&step=1` or `&step=5`;
+Heatmap mode adds `&view=heat`. Bounds must be on the declared interval's grid. A valid
+`from` below `t` restores Between mode, while missing or invalid `from` keeps the
+backward-compatible Within default. Missing or invalid `step` keeps the legacy
+15-minute grid. The parser still accepts the older `lat`/`lng` and `starts` inputs.
+`useUrlSync` updates the address bar only after bootstrap has finished, so loading
+an existing link cannot overwrite it with empty state.
 
 ### Flow
 
@@ -320,8 +323,10 @@ existing link cannot overwrite it with empty state.
    every field to satisfy `lower < time <= upper`. It separately combines fields by
    maximum for the unchanged Heatmap calculation and builds bands through `heatmap.ts`.
 6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
-   markers. Slider changes recompute from memory; selecting or replacing a start is
-   the only action that fetches another origin file.
+   markers. The slider uses actual minute values on the selected interval grid and
+   derives intermediate colours from the heatmap ramp. Slider changes recompute from
+   memory; selecting or replacing a start is the only action that fetches another
+   origin file.
 7. `useUrlSync` serializes successful state changes. `StatusNotices` renders loading,
    placement, no-overlap, and error feedback.
 
@@ -332,5 +337,6 @@ existing link cannot overwrite it with empty state.
   one boundary (the shared reachable area for multiple starts). Heatmap mode shows
   coloured bands and an outer frontier; for multiple starts, bands use the maximum
   travel time at each destination so the colour represents the time everyone needs.
-- Controls: search box (top), one-handle Within slider or two-handle Between slider
-  (bottom, thumb-reachable), a static legend in Heatmap Mode, and the start rail.
+- Controls: search box (top), an interval-aware one-handle Within slider or two-handle
+  Between slider (bottom, thumb-reachable), a static legend in Heatmap Mode, and the
+  start rail.

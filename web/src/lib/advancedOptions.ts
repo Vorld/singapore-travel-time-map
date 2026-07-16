@@ -1,9 +1,11 @@
 import {
+  DEFAULT_INTERVAL_MINUTES,
   DEFAULT_MINIMUM_MINUTES,
+  type TravelTimeIntervalMinutes,
   type TravelTimeSelectionMode,
 } from './timeSelection'
 
-export type AdvancedIntervalMinutes = 1 | 5 | 15
+export type AdvancedIntervalMinutes = TravelTimeIntervalMinutes
 
 export type AdvancedSelectionMode = TravelTimeSelectionMode
 
@@ -15,7 +17,7 @@ export interface AdvancedOptionsValue {
 }
 
 export const DEFAULT_ADVANCED_OPTIONS: AdvancedOptionsValue = {
-  intervalMinutes: 15,
+  intervalMinutes: DEFAULT_INTERVAL_MINUTES,
   selectionMode: 'within',
   minimumMinutes: DEFAULT_MINIMUM_MINUTES,
   showAreaPercentage: false,

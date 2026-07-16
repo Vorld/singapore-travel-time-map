@@ -149,7 +149,9 @@ describe('App bootstrap', () => {
     expect(heatmapToggle.hasAttribute('disabled')).toBe(false)
     expect(screen.getByText('Longest travel time')).toBeTruthy()
     expect(screen.queryByText(/Nowhere is within/)).toBeNull()
-    expect(window.location.search).toBe('?s=0%2C1&t=15&view=heat')
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0%2C1&t=15&view=heat'),
+    )
   })
 
   it('opens and closes About without changing the current map state', async () => {
@@ -183,14 +185,14 @@ describe('App bootstrap', () => {
 })
 
 describe('App selection', () => {
-  it('wires Between mode while keeping the other advanced previews isolated', async () => {
+  it('wires fine intervals through Within and Between without refetching', async () => {
     window.history.replaceState(null, '', '/?s=0&t=60')
     fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))
 
     render(<App />)
 
     await screen.findByRole('button', { name: 'Start 1, selected' })
-    // Let the travel-time settle effect (useAnimatedMinutes) commit before
+    // Let the travel-time settle effect (useAnimatedSelection) commit before
     // snapshotting, so the identity checks compare post-settle geometry.
     await act(async () => {})
     const initialMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
@@ -204,7 +206,7 @@ describe('App selection', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show area percentage' }))
 
     const previewMapProps = mapViewPropsMock.mock.calls.at(-1)![0]
-    expect(window.location.search).toBe('?s=0&t=60')
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&step=1'))
     expect(fetchOriginMock).toHaveBeenCalledOnce()
     expect(previewMapProps.starts).toBe(initialMapProps.starts)
     expect(previewMapProps.boundary).toBe(initialMapProps.boundary)
@@ -212,35 +214,55 @@ describe('App selection', () => {
     expect(previewMapProps.frontier).toBe(initialMapProps.frontier)
     expect(previewMapProps.areaColor).toBe(initialMapProps.areaColor)
 
+    const fineSlider = screen.getByRole('slider', { name: 'Travel time' })
+    expect(fineSlider.getAttribute('min')).toBe('1')
+    expect(fineSlider.getAttribute('step')).toBe('1')
+    fireEvent.change(fineSlider, { target: { value: '47' } })
+
+    expect(screen.getByText('47 min')).toBeTruthy()
+    expect(
+      screen.getByRole('slider', { name: 'Travel time' }).getAttribute('aria-valuetext'),
+    ).toBe('within 47 minutes')
+    expect(mapViewPropsMock.mock.calls.at(-1)![0].areaColor).not.toBe(
+      initialMapProps.areaColor,
+    )
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=47&step=1'))
+
     fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
 
     expect(screen.getAllByRole('slider')).toHaveLength(2)
-    expect(screen.getByText('15–60 min')).toBeTruthy()
+    expect(screen.getByText('15–47 min')).toBeTruthy()
     expect(
       screen.getByRole('slider', { name: 'Minimum travel time' }).getAttribute('aria-valuetext'),
     ).toBe('more than 15 minutes')
-    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=15'))
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=47&from=15&step=1'),
+    )
 
     fireEvent.change(screen.getByRole('slider', { name: 'Minimum travel time' }), {
-      target: { value: '1' },
+      target: { value: '30' },
     })
 
-    expect(screen.getByText('30–60 min')).toBeTruthy()
+    expect(screen.getByText('30–47 min')).toBeTruthy()
     expect(
       screen.getByText(
-        'No places are more than 30 min and within 60 min of this start. Try widening the range.',
+        'No places are more than 30 min and within 47 min of this start. Try widening the range.',
       ),
     ).toBeTruthy()
-    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=30'))
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=47&from=30&step=1'),
+    )
 
     fireEvent.click(screen.getByRole('radio', { name: 'Within' }))
     expect(screen.getAllByRole('slider')).toHaveLength(1)
     expect(screen.queryByText(/No places are more than/)).toBeNull()
-    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60'))
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=47&step=1'))
 
     fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
-    expect(screen.getByText('30–60 min')).toBeTruthy()
-    await waitFor(() => expect(window.location.search).toBe('?s=0&t=60&from=30'))
+    expect(screen.getByText('30–47 min')).toBeTruthy()
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=47&from=30&step=1'),
+    )
   })
 
   it('uses the heatmap accent without losing the selected travel time', async () => {

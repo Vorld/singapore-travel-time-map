@@ -1,9 +1,9 @@
 import type { MultiPolygon } from 'geojson'
 import { maskToMultiPolygon } from './contour'
 import type { GridDef } from './grid'
-import { TIME_STOPS } from './timeStops'
 
 export type TravelTimeSelectionMode = 'within' | 'between'
+export type TravelTimeIntervalMinutes = 1 | 5 | 15
 
 export interface TravelTimeSelection {
   mode: TravelTimeSelectionMode
@@ -11,82 +11,160 @@ export interface TravelTimeSelection {
   maximumMinutes: number
 }
 
-export const DEFAULT_MINIMUM_MINUTES = TIME_STOPS[0].minutes
-export const DEFAULT_MAXIMUM_MINUTES = TIME_STOPS[2].minutes
+export const DEFAULT_INTERVAL_MINUTES: TravelTimeIntervalMinutes = 15
+export const DEFAULT_MINIMUM_MINUTES = DEFAULT_INTERVAL_MINUTES
+export const DEFAULT_MAXIMUM_MINUTES = 45
+export const MAXIMUM_MINUTES = 90
 
-function exactStopIndex(minutes: number): number {
-  return TIME_STOPS.findIndex((stop) => stop.minutes === minutes)
+export function isTravelTimeIntervalMinutes(
+  value: number,
+): value is TravelTimeIntervalMinutes {
+  return value === 1 || value === 5 || value === 15
 }
 
-function stopIndexOr(minutes: number, fallbackIndex: number): number {
-  const index = exactStopIndex(minutes)
-  return index === -1 ? fallbackIndex : index
+export function minimumMinutesForInterval(
+  intervalMinutes: TravelTimeIntervalMinutes,
+): number {
+  return intervalMinutes
 }
 
-export function isTravelTimeStop(minutes: number): boolean {
-  return exactStopIndex(minutes) !== -1
+export function isSelectableMinutes(
+  minutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes,
+): boolean {
+  return (
+    Number.isInteger(minutes) &&
+    minutes >= minimumMinutesForInterval(intervalMinutes) &&
+    minutes <= MAXIMUM_MINUTES &&
+    minutes % intervalMinutes === 0
+  )
 }
 
-export function normalizedMaximumMinutes(minutes: number): number {
-  const index = stopIndexOr(minutes, 2)
-  return TIME_STOPS[index].minutes
+/** Clamp and snap a minute value to the nearest value on the interval's grid. */
+export function snapMinutesToInterval(
+  minutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes,
+): number {
+  const finiteMinutes = Number.isFinite(minutes) ? minutes : DEFAULT_MAXIMUM_MINUTES
+  const clampedMinutes = Math.min(
+    MAXIMUM_MINUTES,
+    Math.max(minimumMinutesForInterval(intervalMinutes), finiteMinutes),
+  )
+  return Math.min(
+    MAXIMUM_MINUTES,
+    Math.max(
+      minimumMinutesForInterval(intervalMinutes),
+      Math.round(clampedMinutes / intervalMinutes) * intervalMinutes,
+    ),
+  )
+}
+
+export function normalizedMaximumMinutes(
+  minutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
+): number {
+  return snapMinutesToInterval(minutes, intervalMinutes)
 }
 
 /**
- * Restores a remembered lower bound when Between mode is entered. If the current
- * upper bound is the first stop, it is raised by one stop so the range is valid.
+ * Restores a remembered lower bound when Between mode is entered. Prefer keeping
+ * the upper bound fixed and moving the lower bound one step below it; only raise
+ * the upper bound when it is already at the interval's minimum.
  */
 export function boundsForBetweenMode(
   minimumMinutes: number,
   maximumMinutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
 ): Pick<TravelTimeSelection, 'minimumMinutes' | 'maximumMinutes'> {
-  const maximumIndex = stopIndexOr(maximumMinutes, 2)
-  if (maximumIndex === 0) {
+  const normalizedMinimum = snapMinutesToInterval(minimumMinutes, intervalMinutes)
+  const normalizedMaximum = snapMinutesToInterval(maximumMinutes, intervalMinutes)
+
+  if (normalizedMinimum < normalizedMaximum) {
     return {
-      minimumMinutes: TIME_STOPS[0].minutes,
-      maximumMinutes: TIME_STOPS[1].minutes,
+      minimumMinutes: normalizedMinimum,
+      maximumMinutes: normalizedMaximum,
     }
   }
 
-  const minimumIndex = Math.min(
-    stopIndexOr(minimumMinutes, 0),
-    maximumIndex - 1,
-  )
+  const intervalMinimum = minimumMinutesForInterval(intervalMinutes)
+  if (normalizedMaximum > intervalMinimum) {
+    return {
+      minimumMinutes: normalizedMaximum - intervalMinutes,
+      maximumMinutes: normalizedMaximum,
+    }
+  }
+
   return {
-    minimumMinutes: TIME_STOPS[minimumIndex].minutes,
-    maximumMinutes: TIME_STOPS[maximumIndex].minutes,
+    minimumMinutes: intervalMinimum,
+    maximumMinutes: intervalMinimum + intervalMinutes,
   }
 }
 
-/** Clamp an actively moved lower handle one stop below the fixed upper handle. */
+/** Clamp an actively moved lower handle one interval below the fixed upper handle. */
 export function clampBetweenMinimum(
   minimumMinutes: number,
   maximumMinutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
 ): number {
-  const maximumIndex = stopIndexOr(maximumMinutes, 2)
-  const highestMinimumIndex = Math.max(0, maximumIndex - 1)
-  const minimumIndex = Math.min(
-    stopIndexOr(minimumMinutes, 0),
-    highestMinimumIndex,
+  const normalizedMaximum = snapMinutesToInterval(maximumMinutes, intervalMinutes)
+  return Math.min(
+    snapMinutesToInterval(minimumMinutes, intervalMinutes),
+    Math.max(
+      minimumMinutesForInterval(intervalMinutes),
+      normalizedMaximum - intervalMinutes,
+    ),
   )
-  return TIME_STOPS[minimumIndex].minutes
 }
 
-/** Clamp an actively moved upper handle one stop above the fixed lower handle. */
+/** Clamp an actively moved upper handle one interval above the fixed lower handle. */
 export function clampBetweenMaximum(
   maximumMinutes: number,
   minimumMinutes: number,
+  intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
 ): number {
-  const highestMinimumIndex = TIME_STOPS.length - 2
-  const minimumIndex = Math.min(
-    stopIndexOr(minimumMinutes, 0),
-    highestMinimumIndex,
+  const normalizedMinimum = snapMinutesToInterval(minimumMinutes, intervalMinutes)
+  return Math.min(
+    MAXIMUM_MINUTES,
+    Math.max(
+      snapMinutesToInterval(maximumMinutes, intervalMinutes),
+      normalizedMinimum + intervalMinutes,
+    ),
   )
-  const maximumIndex = Math.max(
-    stopIndexOr(maximumMinutes, 2),
-    minimumIndex + 1,
+}
+
+/**
+ * Normalize both remembered bounds after the interval changes. Coarsening can
+ * collapse a narrow range onto one value; prefer advancing its upper bound, then
+ * fall back to moving its lower bound when the range already ends at 90 minutes.
+ */
+export function selectionBoundsForInterval(
+  selection: TravelTimeSelection,
+  intervalMinutes: TravelTimeIntervalMinutes,
+): Pick<TravelTimeSelection, 'minimumMinutes' | 'maximumMinutes'> {
+  const minimumMinutes = snapMinutesToInterval(
+    selection.minimumMinutes,
+    intervalMinutes,
   )
-  return TIME_STOPS[maximumIndex].minutes
+  const maximumMinutes = snapMinutesToInterval(
+    selection.maximumMinutes,
+    intervalMinutes,
+  )
+
+  if (selection.mode === 'within' || minimumMinutes < maximumMinutes) {
+    return { minimumMinutes, maximumMinutes }
+  }
+
+  if (maximumMinutes + intervalMinutes <= MAXIMUM_MINUTES) {
+    return {
+      minimumMinutes: maximumMinutes,
+      maximumMinutes: maximumMinutes + intervalMinutes,
+    }
+  }
+
+  return {
+    minimumMinutes: MAXIMUM_MINUTES - intervalMinutes,
+    maximumMinutes: MAXIMUM_MINUTES,
+  }
 }
 
 /**

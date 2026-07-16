@@ -12,6 +12,7 @@ describe('parseUrlState', () => {
       cellIds: [12, 34, 56],
       point: null,
       minutes: 60,
+      intervalMinutes: 15,
       selectionMode: 'within',
       minimumMinutes: 15,
       view: 'heatmap',
@@ -23,6 +24,7 @@ describe('parseUrlState', () => {
       cellIds: [],
       point: { lat: 1.3, lng: 103.8 },
       minutes: 30,
+      intervalMinutes: 15,
       selectionMode: 'within',
       minimumMinutes: 15,
       view: 'reach',
@@ -31,6 +33,32 @@ describe('parseUrlState', () => {
 
   it('falls back to the default time for invalid minutes', () => {
     expect(parseUrlState('?s=9&t=22')?.minutes).toBe(45)
+  })
+
+  it('parses fine-grained intervals and their interval-specific minimums', () => {
+    expect(parseUrlState('?s=9&t=47&step=1')).toMatchObject({
+      minutes: 47,
+      intervalMinutes: 1,
+      minimumMinutes: 1,
+      selectionMode: 'within',
+    })
+    expect(parseUrlState('?s=9&t=5&step=5')).toMatchObject({
+      minutes: 5,
+      intervalMinutes: 5,
+      minimumMinutes: 5,
+    })
+  })
+
+  it('uses the legacy grid for invalid intervals and rejects off-grid bounds', () => {
+    expect(parseUrlState('?s=9&t=47&step=3')).toMatchObject({
+      minutes: 45,
+      intervalMinutes: 15,
+    })
+    expect(parseUrlState('?s=9&t=47&from=7&step=5')).toMatchObject({
+      minutes: 45,
+      selectionMode: 'within',
+      minimumMinutes: 5,
+    })
   })
 
   it('restores Between mode only from a valid lower bound', () => {
@@ -62,23 +90,23 @@ describe('serializeUrlState', () => {
   })
 
   it('omits URL state before any start exists', () => {
-    expect(serializeUrlState([], within(45), 'reach')).toBe('')
+    expect(serializeUrlState([], within(45), 15, 'reach')).toBe('')
   })
 
   it('serializes starts in numbering order', () => {
-    expect(serializeUrlState([{ cellId: 7 }, { cellId: 3 }], within(75), 'reach')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }, { cellId: 3 }], within(75), 15, 'reach')).toBe(
       's=7%2C3&t=75',
     )
   })
 
   it('preserves single-start heatmap view', () => {
-    expect(serializeUrlState([{ cellId: 7 }], within(45), 'heatmap')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, 'heatmap')).toBe(
       's=7&t=45&view=heat',
     )
   })
 
   it('preserves multi-start heatmap view', () => {
-    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], within(45), 'heatmap')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }, { cellId: 8 }], within(45), 15, 'heatmap')).toBe(
       's=7%2C8&t=45&view=heat',
     )
   })
@@ -88,8 +116,23 @@ describe('serializeUrlState', () => {
       serializeUrlState(
         [{ cellId: 7 }],
         { mode: 'between', minimumMinutes: 30, maximumMinutes: 75 },
+        15,
         'heatmap',
       ),
     ).toBe('s=7&t=75&from=30&view=heat')
+  })
+
+  it('serializes non-default intervals in Boundary and Heatmap modes', () => {
+    expect(serializeUrlState([{ cellId: 7 }], within(47), 1, 'reach')).toBe(
+      's=7&t=47&step=1',
+    )
+    expect(
+      serializeUrlState(
+        [{ cellId: 7 }],
+        { mode: 'between', minimumMinutes: 5, maximumMinutes: 50 },
+        5,
+        'heatmap',
+      ),
+    ).toBe('s=7&t=50&from=5&step=5&view=heat')
   })
 })

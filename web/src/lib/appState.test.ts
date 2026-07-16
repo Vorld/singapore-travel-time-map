@@ -28,6 +28,7 @@ describe('appReducer bootstrap', () => {
         type: 'bootstrapStarted',
         minutes: 60,
         view: 'heatmap',
+        intervalMinutes: 15,
         selectionMode: 'within',
         minimumMinutes: 15,
       },
@@ -206,7 +207,7 @@ describe('appReducer view controls', () => {
     expect(reach.view).toBe('reach')
   })
 
-  it('delegates advanced-option edits without changing map state', () => {
+  it('applies an interval change without changing starts or view', () => {
     const original = stateWithStarts(makeStart(1))
     const state = appReducer(original, {
       type: 'advancedOptionsChanged',
@@ -220,6 +221,61 @@ describe('appReducer view controls', () => {
     expect(state.starts).toBe(original.starts)
     expect(state.minutes).toBe(original.minutes)
     expect(state.view).toBe(original.view)
+  })
+
+  it('preserves valid bounds on a finer interval and clamps to a higher minimum', () => {
+    const finer = appReducer(INITIAL_APP_STATE, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'intervalChanged', intervalMinutes: 1 },
+    })
+    const clamped = appReducer(
+      {
+        ...finer,
+        minutes: 1,
+        advancedOptions: { ...finer.advancedOptions, minimumMinutes: 1 },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'intervalChanged', intervalMinutes: 15 },
+      },
+    )
+
+    expect(finer).toMatchObject({
+      minutes: 45,
+      advancedOptions: { intervalMinutes: 1, minimumMinutes: 15 },
+    })
+    expect(clamped).toMatchObject({
+      minutes: 15,
+      advancedOptions: { intervalMinutes: 15, minimumMinutes: 15 },
+    })
+  })
+
+  it('repairs a Between range that collapses on a coarser interval', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 7,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          intervalMinutes: 1,
+          selectionMode: 'between',
+          minimumMinutes: 6,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'intervalChanged', intervalMinutes: 5 },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 10,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 5,
+      },
+    })
   })
 
   it('creates a valid range when Between is selected at the first time stop', () => {
@@ -281,6 +337,7 @@ describe('appReducer view controls', () => {
       type: 'bootstrapStarted',
       minutes: 75,
       view: 'reach',
+      intervalMinutes: 15,
       selectionMode: 'between',
       minimumMinutes: 30,
     })
@@ -288,6 +345,27 @@ describe('appReducer view controls', () => {
     expect(state).toMatchObject({
       minutes: 75,
       advancedOptions: { selectionMode: 'between', minimumMinutes: 30 },
+    })
+  })
+
+  it('hydrates fine-grained bounds and interval state', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 47,
+      view: 'heatmap',
+      intervalMinutes: 1,
+      selectionMode: 'between',
+      minimumMinutes: 7,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 47,
+      view: 'heatmap',
+      advancedOptions: {
+        intervalMinutes: 1,
+        selectionMode: 'between',
+        minimumMinutes: 7,
+      },
     })
   })
 })

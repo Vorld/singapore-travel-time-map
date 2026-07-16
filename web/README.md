@@ -29,8 +29,8 @@ For local data, place the generated dataset under `public/data/`. See the root
   and visible components without owning their implementation details.
 - `src/lib/` contains framework-free state transitions, geometry, URL handling,
   dataset decoding, and external-service clients. `appState.ts` is the reducer;
-  `starts.ts` is the shared start model; `timeSelection.ts` owns boundary predicates,
-  range invariants, and the canonical destination mask.
+  `starts.ts` is the shared start model; `timeSelection.ts` owns interval grids,
+  boundary predicates, range invariants, and the canonical destination mask.
 - `src/hooks/` owns React effects and async workflows: bootstrap, start selection,
   search, derived travel geometry, animation, URL synchronization, and the
   mobile sheet's pointer interaction.

@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TimeSlider } from './TimeSlider'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('TimeSlider', () => {
   it('offers a clearly labelled heatmap for multiple starts', () => {
@@ -13,6 +16,7 @@ describe('TimeSlider', () => {
       <TimeSlider
         minutes={45}
         onChange={vi.fn()}
+        intervalMinutes={1}
         selectionMode="within"
         minimumMinutes={15}
         onMinimumChange={vi.fn()}
@@ -41,6 +45,7 @@ describe('TimeSlider', () => {
       <TimeSlider
         minutes={45}
         onChange={vi.fn()}
+        intervalMinutes={15}
         selectionMode="within"
         minimumMinutes={15}
         onMinimumChange={vi.fn()}
@@ -64,6 +69,7 @@ describe('TimeSlider', () => {
   it('coordinates and reverses the Between-mode presentation transition', () => {
     const commonProps = {
       onChange: vi.fn(),
+      intervalMinutes: 15 as const,
       onMinimumChange: vi.fn(),
       heatmap: false,
       startsCount: 1,
@@ -130,6 +136,7 @@ describe('TimeSlider', () => {
       <TimeSlider
         minutes={60}
         onChange={onChange}
+        intervalMinutes={15}
         selectionMode="between"
         minimumMinutes={30}
         onMinimumChange={onMinimumChange}
@@ -142,19 +149,110 @@ describe('TimeSlider', () => {
     expect(screen.getByText('30–60 min')).toBeTruthy()
     const minimum = screen.getByRole('slider', { name: 'Minimum travel time' })
     const maximum = screen.getByRole('slider', { name: 'Maximum travel time' })
-    expect(minimum.getAttribute('min')).toBe('0')
-    expect(minimum.getAttribute('max')).toBe('5')
-    expect(minimum.getAttribute('aria-valuemax')).toBe('2')
+    expect(minimum.getAttribute('min')).toBe('15')
+    expect(minimum.getAttribute('max')).toBe('90')
+    expect(minimum.getAttribute('step')).toBe('15')
+    expect(minimum.getAttribute('aria-valuemax')).toBe('45')
     expect(minimum.getAttribute('aria-valuetext')).toBe('more than 30 minutes')
-    expect(maximum.getAttribute('min')).toBe('0')
-    expect(maximum.getAttribute('max')).toBe('5')
-    expect(maximum.getAttribute('aria-valuemin')).toBe('2')
+    expect(maximum.getAttribute('min')).toBe('15')
+    expect(maximum.getAttribute('max')).toBe('90')
+    expect(maximum.getAttribute('step')).toBe('15')
+    expect(maximum.getAttribute('aria-valuemin')).toBe('45')
     expect(maximum.getAttribute('aria-valuetext')).toBe('up to 60 minutes')
 
-    fireEvent.change(minimum, { target: { value: '2' } })
-    fireEvent.change(maximum, { target: { value: '4' } })
+    fireEvent.change(minimum, { target: { value: '45' } })
+    fireEvent.change(maximum, { target: { value: '75' } })
 
     expect(onMinimumChange).toHaveBeenCalledWith(45)
     expect(onChange).toHaveBeenCalledWith(75)
+  })
+
+  it('uses interval-specific ranges while retaining the 15-minute anchor', () => {
+    const commonProps = {
+      onChange: vi.fn(),
+      selectionMode: 'within' as const,
+      minimumMinutes: 15,
+      onMinimumChange: vi.fn(),
+      heatmap: false,
+      startsCount: 1,
+      onToggleHeatmap: vi.fn(),
+    }
+    const { container, rerender } = render(
+      <TimeSlider {...commonProps} minutes={47} intervalMinutes={1} />,
+    )
+
+    const oneMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
+    expect(oneMinuteSlider.getAttribute('min')).toBe('1')
+    expect(oneMinuteSlider.getAttribute('max')).toBe('90')
+    expect(oneMinuteSlider.getAttribute('step')).toBe('1')
+    expect(oneMinuteSlider.getAttribute('aria-valuetext')).toBe('within 47 minutes')
+    expect(
+      Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
+    ).toEqual(['1', '15', '30', '45', '60', '75', '90'])
+
+    rerender(<TimeSlider {...commonProps} minutes={50} intervalMinutes={5} />)
+
+    const fiveMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
+    expect(fiveMinuteSlider.getAttribute('min')).toBe('5')
+    expect(fiveMinuteSlider.getAttribute('step')).toBe('5')
+    expect(
+      Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
+    ).toEqual(['5', '15', '30', '45', '60', '75', '90'])
+  })
+
+  it('applies a fine interval to both Between handles', () => {
+    render(
+      <TimeSlider
+        minutes={47}
+        onChange={vi.fn()}
+        intervalMinutes={1}
+        selectionMode="between"
+        minimumMinutes={7}
+        onMinimumChange={vi.fn()}
+        heatmap={false}
+        startsCount={1}
+        onToggleHeatmap={vi.fn()}
+      />,
+    )
+
+    const minimum = screen.getByRole('slider', { name: 'Minimum travel time' })
+    const maximum = screen.getByRole('slider', { name: 'Maximum travel time' })
+    expect(screen.getByText('7–47 min')).toBeTruthy()
+    expect(minimum.getAttribute('min')).toBe('1')
+    expect(minimum.getAttribute('step')).toBe('1')
+    expect(minimum.getAttribute('aria-valuemax')).toBe('46')
+    expect(maximum.getAttribute('aria-valuemin')).toBe('8')
+  })
+
+  it('keeps only the latest value after rapid fine-grained changes', () => {
+    vi.useFakeTimers()
+    const commonProps = {
+      onChange: vi.fn(),
+      intervalMinutes: 1 as const,
+      selectionMode: 'within' as const,
+      minimumMinutes: 15,
+      onMinimumChange: vi.fn(),
+      heatmap: false,
+      startsCount: 1,
+      onToggleHeatmap: vi.fn(),
+    }
+    const { container, rerender } = render(
+      <TimeSlider {...commonProps} minutes={45} />,
+    )
+
+    rerender(<TimeSlider {...commonProps} minutes={46} />)
+    rerender(<TimeSlider {...commonProps} minutes={47} />)
+
+    expect(container.querySelector('.time-value')?.getAttribute('aria-label')).toBe(
+      '47 min',
+    )
+    expect(container.querySelector('.time-value-copy.is-entering')?.textContent).toBe(
+      '47 min',
+    )
+
+    act(() => vi.advanceTimersByTime(240))
+
+    expect(container.querySelector('.time-value-copy.is-leaving')).toBeNull()
+    expect(container.querySelector('.time-value-copy')?.textContent).toBe('47 min')
   })
 })

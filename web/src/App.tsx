@@ -12,7 +12,7 @@ import { useTravelGeometry } from './hooks/useTravelGeometry'
 import { useUrlSync } from './hooks/useUrlSync'
 import { appReducer, INITIAL_APP_STATE } from './lib/appState'
 import { searchPlaces } from './lib/onemap'
-import { stopIndex, TIME_STOPS } from './lib/timeStops'
+import { rampColor, rampInkColor } from './lib/travelTimeColors'
 
 /* MapLibre dominates the bundle, so the map loads as its own chunk: the chrome
    (search, slider, empty state) paints while the engine streams in. */
@@ -56,10 +56,16 @@ function App() {
   )
   const { boundary, boundaryAtSelection, heatmapRequested, heatmap, frontier } =
     useTravelGeometry(meta, state.starts, selection, state.view)
-  useUrlSync(hydrated, state.starts, selection, state.view)
+  useUrlSync(
+    hydrated,
+    state.starts,
+    selection,
+    state.advancedOptions.intervalMinutes,
+    state.view,
+  )
 
-  const selectedTimeStop = TIME_STOPS[stopIndex(state.minutes)]
-  const accent = heatmapRequested ? 'var(--heatmap-accent)' : selectedTimeStop.color
+  const areaColor = rampColor(state.minutes)
+  const accent = heatmapRequested ? 'var(--heatmap-accent)' : areaColor
   const shouldReportNoMatchingArea =
     selection.mode === 'between' ? state.starts.length >= 1 : state.starts.length >= 2
   const noMatchingArea =
@@ -75,7 +81,7 @@ function App() {
       style={
         {
           '--accent': accent,
-          '--accent-ink': selectedTimeStop.ink,
+          '--accent-ink': rampInkColor(state.minutes),
         } as CSSProperties
       }
     >
@@ -86,7 +92,7 @@ function App() {
             state.focusedIndex < state.starts.length ? state.focusedIndex : null
           }
           boundary={boundary}
-          areaColor={selectedTimeStop.color}
+          areaColor={areaColor}
           heatmap={heatmap}
           frontier={frontier}
           onMapClick={selectStart}
@@ -130,6 +136,7 @@ function App() {
         <TimeSlider
           minutes={state.minutes}
           onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
+          intervalMinutes={state.advancedOptions.intervalMinutes}
           selectionMode={state.advancedOptions.selectionMode}
           minimumMinutes={state.advancedOptions.minimumMinutes}
           onMinimumChange={(minimumMinutes) =>

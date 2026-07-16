@@ -3,8 +3,52 @@ import {
   boundsForBetweenMode,
   clampBetweenMaximum,
   clampBetweenMinimum,
+  isSelectableMinutes,
+  selectionBoundsForInterval,
+  snapMinutesToInterval,
   travelTimeSelectionMask,
 } from './timeSelection'
+
+describe('travel-time interval grids', () => {
+  it('uses the interval itself as the lower endpoint', () => {
+    expect(isSelectableMinutes(1, 1)).toBe(true)
+    expect(isSelectableMinutes(5, 5)).toBe(true)
+    expect(isSelectableMinutes(15, 15)).toBe(true)
+    expect(isSelectableMinutes(4, 5)).toBe(false)
+    expect(isSelectableMinutes(14, 15)).toBe(false)
+    expect(isSelectableMinutes(91, 1)).toBe(false)
+  })
+
+  it('snaps to the nearest valid value and clamps at each endpoint', () => {
+    expect(snapMinutesToInterval(1, 15)).toBe(15)
+    expect(snapMinutesToInterval(22, 15)).toBe(15)
+    expect(snapMinutesToInterval(23, 15)).toBe(30)
+    expect(snapMinutesToInterval(47, 5)).toBe(45)
+    expect(snapMinutesToInterval(89, 5)).toBe(90)
+    expect(snapMinutesToInterval(47, 1)).toBe(47)
+  })
+
+  it('preserves fine-compatible bounds and repairs coarsened ranges', () => {
+    expect(
+      selectionBoundsForInterval(
+        { mode: 'between', minimumMinutes: 15, maximumMinutes: 45 },
+        1,
+      ),
+    ).toEqual({ minimumMinutes: 15, maximumMinutes: 45 })
+    expect(
+      selectionBoundsForInterval(
+        { mode: 'between', minimumMinutes: 6, maximumMinutes: 7 },
+        5,
+      ),
+    ).toEqual({ minimumMinutes: 5, maximumMinutes: 10 })
+    expect(
+      selectionBoundsForInterval(
+        { mode: 'between', minimumMinutes: 88, maximumMinutes: 89 },
+        15,
+      ),
+    ).toEqual({ minimumMinutes: 75, maximumMinutes: 90 })
+  })
+})
 
 describe('Between-mode bounds', () => {
   it('restores a remembered lower bound below the current upper bound', () => {
@@ -25,9 +69,26 @@ describe('Between-mode bounds', () => {
     })
   })
 
+  it('uses the active interval and keeps an upper bound that has room below it', () => {
+    expect(boundsForBetweenMode(1, 1, 1)).toEqual({
+      minimumMinutes: 1,
+      maximumMinutes: 2,
+    })
+    expect(boundsForBetweenMode(15, 15, 1)).toEqual({
+      minimumMinutes: 14,
+      maximumMinutes: 15,
+    })
+    expect(boundsForBetweenMode(15, 15, 5)).toEqual({
+      minimumMinutes: 10,
+      maximumMinutes: 15,
+    })
+  })
+
   it('clamps only the handle being moved', () => {
     expect(clampBetweenMinimum(75, 60)).toBe(45)
     expect(clampBetweenMaximum(15, 60)).toBe(75)
+    expect(clampBetweenMinimum(49, 50, 5)).toBe(45)
+    expect(clampBetweenMaximum(46, 45, 5)).toBe(50)
   })
 })
 

@@ -121,8 +121,8 @@ intervals:
 * 75 minutes
 * 90 minutes
 
-Advanced options allow the user to change the selector to 5 minute or 1 minute
-intervals while keeping the supported range from 15 to 90 minutes (see §20).
+Advanced options allow the user to use a 5 minute interval from 5 to 90 minutes,
+or a 1 minute interval from 1 to 90 minutes (see §20).
 
 ## 9. Main Output
 
@@ -340,16 +340,22 @@ The defaults are:
 * Destinations within the selected travel time
 * Reachable-area percentage hidden
 
-Travel-time selection (§20.2) is shipped. Slider interval (§20.1) and
-reachable-area percentage (§20.3) currently expose preview controls that remember
-their values but do not yet change the primary slider or map result.
+Slider interval (§20.1) and travel-time selection (§20.2) are shipped.
+Reachable-area percentage (§20.3) currently exposes a preview control that remembers
+its value but does not yet add a percentage to the map result.
 
-### 20.1 Slider Interval (Preview)
+### 20.1 Slider Interval (Shipped)
 
 The user can choose a 1 minute, 5 minute, or 15 minute interval for the
 travel-time selector. This changes the available increments, not the meaning or
-accuracy of the travel-time estimate. Changing the interval must leave the
-selected travel time valid and clearly displayed.
+accuracy of the travel-time estimate. The selectable ranges are 1–90, 5–90, and
+15–90 minutes respectively.
+
+Changing to a finer interval preserves valid selected bounds. Changing to a
+coarser interval clamps a bound below the new minimum, otherwise moving it to the
+nearest available value. A Between range that would collapse remains at least one
+interval wide. The slider keeps the 15-minute landmarks visible alongside the new
+1- or 5-minute left endpoint.
 
 ### 20.2 Travel-Time Selection (Shipped)
 
@@ -360,16 +366,18 @@ The user can choose between two ways of defining a boundary result:
 * **Between** — destinations whose estimated travel time is greater than the lower
   limit and no more than the upper limit: `lower < time <= upper`.
 
-Between uses the existing 15-minute stops. Its primary control has a lower and an
-upper handle that cannot cross. The lower bound defaults to 15 minutes and is
-remembered when switching back to Within. If Between is selected while the upper
-bound is 15 minutes, the upper bound moves to 30 minutes to create the smallest
-valid range. The upper bound continues to determine the boundary colour.
+Between uses the selected slider interval for both its lower and upper handles,
+which cannot cross. The lower bound is remembered when switching back to Within.
+Entering Between preserves the upper bound where possible and creates a range at
+least one interval wide. The upper bound continues to determine the boundary
+colour; values between the 15-minute landmarks use the same continuous colour ramp
+as the heatmap.
 
 With multiple starting points, **every start independently** must satisfy the
 selected predicate at a destination. An empty Between result shows feedback for
 both single- and multi-start maps. A shared Between result stores the lower bound
-as `from=<minutes>`; the existing `t` parameter remains the upper bound.
+as `from=<minutes>`; the existing `t` parameter remains the upper bound. Shared
+links store non-default intervals as `step=1` or `step=5`.
 
 ### 20.3 Reachable-Area Percentage (Preview)
 
@@ -386,8 +394,8 @@ selections so they are still present when the user returns to Boundary Mode.
 
 While Heatmap Mode is active, the advanced controls are disabled and explain that
 they apply to Boundary Mode. Heatmap geometry, colours, legend, and frontier do not
-change in response to Between state. Shared Heatmap links may still carry `from` so
-the range is restored on return to Boundary Mode.
+change in response to interval or Between state. Shared Heatmap links may still
+carry `from` and `step` so the selection is restored on return to Boundary Mode.
 
 Any advanced option that affects the displayed result must be preserved in a
 shared link. Advanced options must remain visually secondary to the map and the
