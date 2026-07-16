@@ -64,6 +64,11 @@ Shipped after the MVP (see §18–19):
 * A heatmap view showing travel times across the whole island
 * Multiple starting points with a shared reachable area
 
+Planned after the shipped enhancements (see §20):
+
+* Optional advanced options for finer travel-time intervals, travel-time ranges,
+  and reachable-area percentage
+
 ### Out of Scope
 
 The product does not include:
@@ -77,7 +82,8 @@ The product does not include:
 * User accounts
 * Login
 * Side-by-side commute comparisons
-* Advanced filters
+* Journey-planner filters such as transport modes, services, routes, fares, or
+  departure times
 * Real estate listings
 * Recommendation engine
 
@@ -105,7 +111,8 @@ The selected location should be clearly shown on the map.
 
 ### 8.2 Travel-Time Limit
 
-The user should be able to choose a travel-time limit in 15 minute intervals:
+By default, the user should be able to choose a travel-time limit in 15 minute
+intervals:
 
 * 15 minutes
 * 30 minutes
@@ -114,6 +121,9 @@ The user should be able to choose a travel-time limit in 15 minute intervals:
 * 75 minutes
 * 90 minutes
 
+Advanced options allow the user to change the selector to 5 minute or 1 minute
+intervals while keeping the supported range from 15 to 90 minutes (see §20).
+
 ## 9. Main Output
 
 The app displays a reachable-area boundary on the map.
@@ -121,6 +131,10 @@ The app displays a reachable-area boundary on the map.
 The boundary represents:
 
 > Places in Singapore that are estimated to be reachable from the selected location within the selected travel time.
+
+When the user selects a travel-time range, the boundary instead represents
+places whose estimated travel time falls between the selected lower and upper
+limits (see §20).
 
 The map should make the reachable area visually obvious.
 
@@ -187,6 +201,7 @@ A shared link should preserve:
 
 * Selected home location
 * Selected travel-time limit
+* Any advanced options that affect the displayed result
 * Current map result
 
 The recipient opening the link should see the same reachable-area view.
@@ -312,7 +327,56 @@ Adding people should feel as simple as setting the first location. A shared
 link preserves all starting points and the selected time. The single-start
 experience remains the default and must stay as simple as before.
 
-## 20. MVP Definition
+## 20. Advanced Options (Planned)
+
+Advanced options let users refine the existing travel-time question without
+turning the product into a journey planner. They are optional and secondary to
+the core map flow. A user who never opens them should get the same experience
+as today.
+
+The defaults are:
+
+* 15 minute slider interval
+* Destinations within the selected travel time
+* Reachable-area percentage hidden
+
+### 20.1 Slider Interval
+
+The user can choose a 1 minute, 5 minute, or 15 minute interval for the
+travel-time selector. This changes the available increments, not the meaning or
+accuracy of the travel-time estimate. Changing the interval must leave the
+selected travel time valid and clearly displayed.
+
+### 20.2 Travel-Time Selection
+
+The user can choose between two ways of defining a boundary result:
+
+* **Within** — destinations whose estimated travel time is no more than the
+  selected limit. This is the default.
+* **Between** — destinations whose estimated travel time falls between a lower
+  and upper limit. The lower limit must be less than the upper limit.
+
+With multiple starting points, the selected rule applies to the shared result
+using the same all-starts interpretation described in §19.
+
+### 20.3 Reachable-Area Percentage
+
+The user can optionally show an estimated percentage of Singapore that matches
+the current boundary result. The value should update when the starting points,
+travel-time selection, or selection mode changes. If a valid result is not
+available, the product must not show a stale or guessed percentage.
+
+### 20.4 Relationship to the Core Experience
+
+Advanced options refine Boundary Mode. Heatmap Mode remains the whole-island
+travel-time view described in §18. Switching views must preserve advanced
+selections so they are still present when the user returns to Boundary Mode.
+
+Any advanced option that affects the displayed result must be preserved in a
+shared link. Advanced options must remain visually secondary to the map and the
+core location and travel-time controls.
+
+## 21. MVP Definition
 
 The first version should be limited to:
 

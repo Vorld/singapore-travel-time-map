@@ -83,6 +83,9 @@ singapore-travel-time-map/
         ├── main.tsx
         ├── App.tsx            ← composes state, hooks, and UI
         ├── components/        ← rendering and user-event adapters
+        │   ├── AdvancedOptions.tsx          ← composes advanced-option UI
+        │   ├── AdvancedOptionsContainer.tsx ← responsive sheet/drawer and focus behavior
+        │   ├── AdvancedOptionsControls.tsx  ← advanced-option form controls
         │   ├── EmptyState.tsx
         │   ├── ErrorState.tsx
         │   ├── MapView.tsx    ← MapLibre layers, sources, and markers
@@ -92,11 +95,13 @@ singapore-travel-time-map/
         │   └── TimeSlider.tsx
         ├── hooks/             ← browser effects and async workflows
         │   ├── useAppBootstrap.ts
+        │   ├── useMobileSheetGesture.ts ← pointer interaction for the mobile sheet
         │   ├── usePlaceSearch.ts
         │   ├── useStartActions.ts
         │   ├── useTravelGeometry.ts
         │   └── useUrlSync.ts
         └── lib/               ← framework-free state, domain logic, and clients
+            ├── advancedOptions.ts ← advanced-option state and transitions
             ├── appState.ts    ← app reducer and state transitions
             ├── starts.ts      ← shared start model and loading helpers
             ├── grid.ts        ← coordinate-to-cell math
@@ -266,21 +271,29 @@ uploads `meta.json` last with a short max-age.
 ### State 
 
 ```ts
+interface AdvancedOptionsValue {
+  intervalMinutes: 1 | 5 | 15
+  selectionMode: 'within' | 'between'
+  showAreaPercentage: boolean
+}
+
 interface AppState {
   starts: Start[]              // 0–4 loaded origins
   focusedIndex: number         // start replaced by the next map/search selection
   placingIndex: number | null  // empty rail slot waiting for a selection
   loadingStartIndex: number | null
-  minutes: 15 | 30 | 45 | 60 | 75 | 90
+  minutes: number
   view: 'reach' | 'heatmap'
   status: 'idle' | 'loading' | 'ready' | 'error'
   error: string
+  advancedOptions: AdvancedOptionsValue
 }
 ```
 
-`appState.ts` owns transitions through a reducer. Dataset metadata and URL-hydration
-progress are local to `useAppBootstrap`; animated minutes and map geometry are derived
-by `useTravelGeometry` rather than stored twice.
+`appState.ts` owns transitions through a reducer and delegates nested advanced-option
+transitions to `advancedOptions.ts`. Dataset metadata and URL-hydration progress are
+local to `useAppBootstrap`; animated minutes and map geometry are derived by
+`useTravelGeometry` rather than stored twice.
 
 `url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>` and adds
 `&view=heat` when heatmap mode is active. It still accepts the older `lat`/`lng` and

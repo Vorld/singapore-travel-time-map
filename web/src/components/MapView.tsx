@@ -68,7 +68,7 @@ const HEATMAP_FRONTIER_OPACITY = 0.5
 
 function createMap(container: HTMLDivElement): MlMap {
   const isNarrow = container.clientWidth < 520
-  const map = new maplibregl.Map({
+  return new maplibregl.Map({
     container,
     style: ONEMAP_STYLE,
     bounds: SINGAPORE_BOUNDS,
@@ -77,20 +77,8 @@ function createMap(container: HTMLDivElement): MlMap {
     maxZoom: 18.5,
     maxBounds: CAMERA_BOUNDS,
     renderWorldCopies: false,
-    // Leaving compact unset lets MapLibre switch modes as the map resizes.
-    attributionControl: {},
+    attributionControl: { compact: false },
   })
-
-  // Keep compact attribution clear of the centred advanced-options tab.
-  const collapseAttribution = () =>
-    container
-      .querySelector('.maplibregl-ctrl-attrib')
-      ?.classList.remove('maplibregl-compact-show')
-  collapseAttribution()
-  map.once('load', collapseAttribution)
-  map.on('resize', collapseAttribution)
-
-  return map
 }
 
 function addTravelTimeLayers(map: MlMap, areaColor: string) {

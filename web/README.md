@@ -31,9 +31,12 @@ For local data, place the generated dataset under `public/data/`. See the root
   dataset decoding, and external-service clients. `appState.ts` is the reducer;
   `starts.ts` is the shared start model.
 - `src/hooks/` owns React effects and async workflows: bootstrap, start selection,
-  search, derived travel geometry, animation, and URL synchronization.
+  search, derived travel geometry, animation, URL synchronization, and the
+  mobile sheet's pointer interaction.
 - `src/components/` renders state and turns user interaction into callbacks.
-  `MapView` is the imperative adapter around MapLibre.
+  `MapView` is the imperative adapter around MapLibre. `AdvancedOptions` composes
+  `AdvancedOptionsContainer` (responsive sheet/drawer behavior) with
+  `AdvancedOptionsControls` (the settings form).
 
 The main flow is:
 

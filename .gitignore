@@ -27,3 +27,11 @@ traveltime-precomputation/.jdk/
 
 # local dev dataset for the web app (copy of precomputation output)
 web/public/data/
+
+promo/
+
+# ai stuff
+.claude
+.codex
+AGENTS.md
+CLAUDE.md

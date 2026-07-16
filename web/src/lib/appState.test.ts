@@ -200,4 +200,19 @@ describe('appReducer view controls', () => {
     expect(reach.view).toBe('reach')
   })
 
+  it('delegates advanced-option edits without changing map state', () => {
+    const original = stateWithStarts(makeStart(1))
+    const state = appReducer(original, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'intervalChanged', intervalMinutes: 5 },
+    })
+
+    expect(state.advancedOptions).toEqual({
+      ...original.advancedOptions,
+      intervalMinutes: 5,
+    })
+    expect(state.starts).toBe(original.starts)
+    expect(state.minutes).toBe(original.minutes)
+    expect(state.view).toBe(original.view)
+  })
 })

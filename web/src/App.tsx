@@ -10,7 +10,6 @@ import { useAppBootstrap } from './hooks/useAppBootstrap'
 import { useStartActions } from './hooks/useStartActions'
 import { useTravelGeometry } from './hooks/useTravelGeometry'
 import { useUrlSync } from './hooks/useUrlSync'
-import { DEFAULT_ADVANCED_OPTIONS } from './lib/advancedOptions'
 import { appReducer, INITIAL_APP_STATE } from './lib/appState'
 import { searchPlaces } from './lib/onemap'
 import { stopIndex, TIME_STOPS } from './lib/timeStops'
@@ -37,7 +36,6 @@ function MapLoadingFallback() {
 function App() {
   const [state, dispatch] = useReducer(appReducer, INITIAL_APP_STATE)
   const [aboutOpen, setAboutOpen] = useState(false)
-  const [advancedOptions, setAdvancedOptions] = useState(DEFAULT_ADVANCED_OPTIONS)
   const { meta, hydrated } = useAppBootstrap(dispatch)
   const { selectStart, locate, addStart, focusStart, removeStart } = useStartActions(
     meta,
@@ -108,7 +106,10 @@ function App() {
         onAdd={addStart}
         onRemove={removeStart}
       />
-      <AdvancedOptions value={advancedOptions} onChange={setAdvancedOptions}>
+      <AdvancedOptions
+        value={state.advancedOptions}
+        onAction={(action) => dispatch({ type: 'advancedOptionsChanged', action })}
+      >
         <TimeSlider
           minutes={state.minutes}
           onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}

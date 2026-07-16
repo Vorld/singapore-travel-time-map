@@ -1,3 +1,9 @@
+import {
+  advancedOptionsReducer,
+  DEFAULT_ADVANCED_OPTIONS,
+  type AdvancedOptionsAction,
+  type AdvancedOptionsValue,
+} from './advancedOptions'
 import { MAX_STARTS, type Start } from './starts'
 import type { UrlView } from './url'
 
@@ -12,6 +18,7 @@ export interface AppState {
   error: string
   minutes: number
   view: UrlView
+  advancedOptions: AdvancedOptionsValue
 }
 
 export type AppAction =
@@ -26,6 +33,7 @@ export type AppAction =
   | { type: 'removeStart'; index: number }
   | { type: 'setMinutes'; minutes: number }
   | { type: 'toggleView' }
+  | { type: 'advancedOptionsChanged'; action: AdvancedOptionsAction }
 
 export const INITIAL_APP_STATE: AppState = {
   starts: [],
@@ -36,6 +44,7 @@ export const INITIAL_APP_STATE: AppState = {
   error: '',
   minutes: 45,
   view: 'reach',
+  advancedOptions: DEFAULT_ADVANCED_OPTIONS,
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -74,6 +83,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, minutes: action.minutes }
     case 'toggleView':
       return { ...state, view: state.view === 'heatmap' ? 'reach' : 'heatmap' }
+    case 'advancedOptionsChanged':
+      return {
+        ...state,
+        advancedOptions: advancedOptionsReducer(state.advancedOptions, action.action),
+      }
   }
 }
 

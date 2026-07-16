@@ -578,8 +578,12 @@ body {
    non-interactive slider chrome. The range and heatmap controls remain native. */
 .advanced-card-stack {
   --stack-progress: 0;
-  --stack-travel: calc(min(52dvh, 24rem) - 1.25rem);
+  --stack-seam-radius: calc((1 - var(--stack-progress)) * var(--radius));
+  /* The rear options card and planted slider share this total height. */
+  height: 70vh;
+  height: 70dvh;
   z-index: var(--z-advanced);
+  pointer-events: none;
 }
 
 .advanced-card-stack .time-slider-header,
@@ -819,11 +823,11 @@ body {
 /* A real clipping stage lets the actual options card sit behind the slider.
    Its translated body cannot leak below the dock while it is tucked away. */
 .advanced-card-stage {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  inset: auto 0 calc(100% - 0.5rem);
-  height: min(52vh, 24rem);
-  height: min(52dvh, 24rem);
+  min-height: 0;
+  flex: 1;
+  margin-bottom: -0.5rem;
   overflow: clip;
   border-radius: var(--radius) var(--radius) 0 0;
   pointer-events: none;
@@ -833,7 +837,7 @@ body {
   --options-card-surface: color-mix(in oklab, var(--surface), black 10%);
   position: absolute;
   inset: 0;
-  transform: translateY(calc((1 - var(--stack-progress)) * var(--stack-travel)));
+  transform: translateY(calc((1 - var(--stack-progress)) * (100% - 22px)));
   pointer-events: none;
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
@@ -848,18 +852,39 @@ body {
   background: color-mix(in oklab, var(--hairline), white 14%);
 }
 
-.advanced-card-stack.is-open:not(.is-settling) .advanced-options-mobile-card {
+.advanced-card-stack[data-sheet-phase='open'] .advanced-options-mobile-card,
+.advanced-card-stack[data-sheet-phase='dragging-closed'] .advanced-options-mobile-card {
   pointer-events: auto;
 }
 
-.advanced-card-stack.is-settling .advanced-options-mobile-card {
+.advanced-card-stack[data-sheet-phase^='settling'] .advanced-options-mobile-card {
   pointer-events: none;
+}
+
+/* The seam morphs with the card itself: rounded while layered, square when joined. */
+.advanced-card-stack .advanced-options-panel {
+  border-radius: var(--radius) var(--radius) var(--stack-seam-radius)
+    var(--stack-seam-radius);
+  transition: border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.advanced-card-stack .time-slider {
+  border-radius: var(--stack-seam-radius) var(--stack-seam-radius) var(--radius)
+    var(--radius);
+  transition: border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.advanced-card-stack[data-sheet-phase^='dragging'] .advanced-options-panel,
+.advanced-card-stack[data-sheet-phase^='dragging'] .time-slider {
+  transition: none;
 }
 
 /* The slider remains the planted front card while settings pull up behind it. */
 .advanced-card-stack .slider-front-card {
   position: relative;
   z-index: 3;
+  flex-shrink: 0;
+  pointer-events: auto;
 }
 
 /* Invisible semantic hit targets sit over the real card surfaces; they add no
@@ -867,33 +892,24 @@ body {
 .advanced-card-open-hitbox {
   position: absolute;
   z-index: 4;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: grab;
-  touch-action: none;
-}
-
-.advanced-card-open-hitbox {
   top: -1.8125rem;
   left: 50%;
   width: 4.5rem;
   height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
   transform: translateX(-50%);
 }
 
-.advanced-card-stack.is-open,
-.advanced-card-stack.is-settling {
-  z-index: var(--z-advanced);
-}
-
-.advanced-card-stack.is-open .advanced-card-open-hitbox,
-.advanced-card-stack.is-settling .advanced-card-open-hitbox {
+.advanced-card-stack:not([data-sheet-phase='closed']) .advanced-card-open-hitbox {
   pointer-events: none;
 }
 
-.advanced-card-stack.is-dragging .advanced-options-mobile-card,
-.advanced-card-stack.is-dragging .slider-front-card {
+.advanced-card-stack[data-sheet-phase^='dragging'] .advanced-options-mobile-card {
   transition: none;
 }
 
@@ -945,11 +961,7 @@ body {
   transform: translateX(-50%);
 }
 
-.advanced-options-heading {
-  min-width: 0;
-}
-
-.advanced-options-heading h2,
+.advanced-options-header h2,
 .advanced-options-section legend,
 .advanced-options-section h3 {
   margin: 0;
@@ -957,7 +969,8 @@ body {
   font-weight: 500;
 }
 
-.advanced-options-heading h2 {
+.advanced-options-header h2 {
+  min-width: 0;
   font-size: 1.375rem;
   line-height: 1.15;
 }
@@ -1224,9 +1237,11 @@ body {
   pointer-events: none;
 }
 
-/* The rear-card peek grows the slider dock upward; keep the rail's gap. */
-.app:has(.advanced-card-stack) .starts-rail {
-  bottom: calc(var(--slider-bottom) + 9rem);
+@media (max-width: 63.999rem) {
+  /* The mobile rear-card peek grows the slider dock upward; keep the rail's gap. */
+  .starts-rail {
+    bottom: calc(var(--slider-bottom) + 9rem);
+  }
 }
 
 .starts-list {
@@ -1574,7 +1589,9 @@ body {
     animation: none;
   }
   /* Finger-tracking is the user's own motion; only the release snap shrinks. */
-  .advanced-options-mobile-card {
+  .advanced-options-mobile-card,
+  .advanced-card-stack .advanced-options-panel,
+  .advanced-card-stack .time-slider {
     transition-duration: 1ms;
   }
   .loading-dots span {
