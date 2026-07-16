@@ -1,4 +1,10 @@
-import type { CSSProperties } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { stopIndex, TIME_STOPS } from '../lib/timeStops'
 import { rampGradientStops } from '../lib/heatmap'
 import type { TravelTimeSelectionMode } from '../lib/timeSelection'
@@ -19,6 +25,122 @@ interface Props {
 const RAMP = `linear-gradient(90deg in oklab, ${rampGradientStops()})`
 const FIRST = TIME_STOPS[0].minutes
 const LAST = TIME_STOPS[TIME_STOPS.length - 1].minutes
+const VALUE_SWAP_DURATION_MS = 240
+
+type MotionDirection = 'forward' | 'reverse'
+
+interface SelectionSnapshot {
+  mode: TravelTimeSelectionMode
+  minimumMinutes: number
+  maximumMinutes: number
+}
+
+interface ValueSwap {
+  current: string
+  previous: string | null
+  direction: MotionDirection
+  sequence: number
+}
+
+interface AnimatedTimeValueProps extends SelectionSnapshot {
+  htmlFor: string
+  text: string
+}
+
+function valueMotionDirection(
+  previous: SelectionSnapshot,
+  current: SelectionSnapshot,
+): MotionDirection {
+  if (previous.mode !== current.mode) {
+    return current.mode === 'between' ? 'forward' : 'reverse'
+  }
+  if (previous.maximumMinutes !== current.maximumMinutes) {
+    return current.maximumMinutes > previous.maximumMinutes ? 'forward' : 'reverse'
+  }
+  return current.minimumMinutes > previous.minimumMinutes ? 'forward' : 'reverse'
+}
+
+function AnimatedTimeValue({
+  htmlFor,
+  text,
+  mode,
+  minimumMinutes,
+  maximumMinutes,
+}: AnimatedTimeValueProps) {
+  const previousSelectionRef = useRef<SelectionSnapshot>({
+    mode,
+    minimumMinutes,
+    maximumMinutes,
+  })
+  const [swap, setSwap] = useState<ValueSwap>({
+    current: text,
+    previous: null,
+    direction: 'forward',
+    sequence: 0,
+  })
+
+  useLayoutEffect(() => {
+    const previousSelection = previousSelectionRef.current
+    const currentSelection = { mode, minimumMinutes, maximumMinutes }
+    previousSelectionRef.current = currentSelection
+
+    setSwap((current) =>
+      current.current === text
+        ? current
+        : {
+            current: text,
+            previous: current.current,
+            direction: valueMotionDirection(previousSelection, currentSelection),
+            sequence: current.sequence + 1,
+          },
+    )
+  }, [maximumMinutes, minimumMinutes, mode, text])
+
+  useEffect(() => {
+    if (swap.previous === null) return
+    const sequence = swap.sequence
+    const timeout = window.setTimeout(() => {
+      setSwap((current) =>
+        current.sequence === sequence ? { ...current, previous: null } : current,
+      )
+    }, VALUE_SWAP_DURATION_MS)
+    return () => window.clearTimeout(timeout)
+  }, [swap.previous, swap.sequence])
+
+  const motionClass = `is-${swap.direction}`
+  return (
+    <output
+      htmlFor={htmlFor}
+      className="time-value"
+      aria-label={text}
+      data-motion-direction={swap.direction}
+    >
+      <span
+        className="time-value-sizer"
+        data-text={swap.current}
+        aria-hidden="true"
+      />
+      {swap.previous !== null && (
+        <span
+          key={`previous-${swap.sequence}`}
+          className={`time-value-copy is-leaving ${motionClass}`}
+          aria-hidden="true"
+        >
+          {swap.previous}
+        </span>
+      )}
+      <span
+        key={`current-${swap.sequence}`}
+        className={`time-value-copy${
+          swap.sequence > 0 ? ` is-entering ${motionClass}` : ''
+        }`}
+        aria-hidden="true"
+      >
+        {swap.current}
+      </span>
+    </output>
+  )
+}
 
 export function TimeSlider({
   minutes,
@@ -41,6 +163,9 @@ export function TimeSlider({
   const legendLabel = isSharedHeatmap
     ? `${title}, ${FIRST} to ${LAST}+ minutes`
     : `Travel-time legend, ${FIRST} to ${LAST}+ minutes`
+  const displayedValue = isBetween
+    ? `${TIME_STOPS[minimumIndex].minutes}–${TIME_STOPS[index].minutes} min`
+    : `${TIME_STOPS[index].minutes} min`
 
   return (
     <div className="time-slider plate">
@@ -70,14 +195,13 @@ export function TimeSlider({
           <span className="time-slider-heading">{title}</span>
         </div>
         {!heatmap && (
-          <output
+          <AnimatedTimeValue
             htmlFor={isBetween ? 'time-range-minimum time-range-maximum' : 'time-range'}
-            className="time-value"
-          >
-            {isBetween
-              ? `${TIME_STOPS[minimumIndex].minutes}–${TIME_STOPS[index].minutes} min`
-              : `${TIME_STOPS[index].minutes} min`}
-          </output>
+            text={displayedValue}
+            mode={selectionMode}
+            minimumMinutes={minimumMinutes}
+            maximumMinutes={minutes}
+          />
         )}
       </div>
 
@@ -111,23 +235,24 @@ export function TimeSlider({
               style={{ '--t': i / (TIME_STOPS.length - 1) } as CSSProperties}
             />
           ))}
-          {isBetween && (
-            <input
-              id="time-range-minimum"
-              className="time-range-minimum"
-              type="range"
-              min={0}
-              max={TIME_STOPS.length - 1}
-              step={1}
-              value={minimumIndex}
-              aria-label="Minimum travel time"
-              aria-valuemax={index - 1}
-              aria-valuetext={`more than ${TIME_STOPS[minimumIndex].minutes} minutes`}
-              onChange={(event) =>
-                onMinimumChange(TIME_STOPS[Number(event.target.value)].minutes)
-              }
-            />
-          )}
+          <input
+            id="time-range-minimum"
+            className="time-range-minimum"
+            type="range"
+            min={0}
+            max={TIME_STOPS.length - 1}
+            step={1}
+            value={minimumIndex}
+            disabled={!isBetween}
+            aria-hidden={!isBetween}
+            tabIndex={isBetween ? 0 : -1}
+            aria-label="Minimum travel time"
+            aria-valuemax={isBetween ? index - 1 : undefined}
+            aria-valuetext={`more than ${TIME_STOPS[minimumIndex].minutes} minutes`}
+            onChange={(event) =>
+              onMinimumChange(TIME_STOPS[Number(event.target.value)].minutes)
+            }
+          />
           <input
             id={isBetween ? 'time-range-maximum' : 'time-range'}
             className={isBetween ? 'time-range-maximum' : undefined}

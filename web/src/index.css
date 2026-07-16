@@ -605,6 +605,10 @@ body {
 }
 
 .time-value {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
   font-family: var(--font-signage);
   font-weight: 500;
   font-size: 0.9375rem;
@@ -614,6 +618,68 @@ body {
   color: var(--accent-ink, #fff);
   font-variant-numeric: tabular-nums;
   transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+.time-value-sizer {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.time-value-sizer::before {
+  content: attr(data-text);
+}
+
+.time-value-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+
+.time-value-copy.is-entering.is-forward {
+  animation: time-value-enter-forward 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-leaving.is-forward {
+  animation: time-value-leave-forward 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-entering.is-reverse {
+  animation: time-value-enter-reverse 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-leaving.is-reverse {
+  animation: time-value-leave-reverse 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+@keyframes time-value-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@keyframes time-value-leave-forward {
+  to {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes time-value-enter-reverse {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes time-value-leave-reverse {
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
 }
 
 /* Heatmap toggle: a station-roundel emblem on the "Travel time" title. Pressing it
@@ -776,6 +842,7 @@ body {
 
 .time-range-minimum {
   z-index: 2;
+  pointer-events: none;
 }
 
 .time-range-maximum {
@@ -801,7 +868,8 @@ body {
   background: #fff;
   border: 7px solid var(--accent);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease-out, border-color 200ms ease-out;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease-out;
 }
 
 .time-track input::-moz-range-thumb {
@@ -811,7 +879,28 @@ body {
   background: #fff;
   border: 7px solid var(--accent);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease-out, border-color 200ms ease-out;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease-out;
+}
+
+.time-track:not(.is-between) .time-range-minimum::-webkit-slider-thumb {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+.time-track:not(.is-between) .time-range-minimum::-moz-range-thumb {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+.time-track.is-between .time-range-minimum::-webkit-slider-thumb {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.time-track.is-between .time-range-minimum::-moz-range-thumb {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .time-track input:active::-webkit-slider-thumb {
@@ -1681,5 +1770,8 @@ body {
   .start-share,
   .start-marker {
     transition: none;
+  }
+  .time-value-copy {
+    animation: none;
   }
 }
