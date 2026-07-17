@@ -31,6 +31,7 @@ export function useAppBootstrap(dispatch: Dispatch<AppAction>) {
           minutes: initial.minutes,
           view: initial.view,
           intervalMinutes: initial.intervalMinutes,
+          scaleMaximumMinutes: initial.scaleMaximumMinutes,
           selectionMode: initial.selectionMode,
           minimumMinutes: initial.minimumMinutes,
           showAreaPercentage: initial.showAreaPercentage,

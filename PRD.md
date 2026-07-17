@@ -122,7 +122,7 @@ intervals:
 * 90 minutes
 
 Advanced options allow the user to use a 5 minute or 1 minute interval from 0 to
-90 minutes (see §20).
+90 minutes and optionally extend the selector to 150 minutes (see §20).
 
 ## 9. Main Output
 
@@ -337,25 +337,27 @@ as today.
 The defaults are:
 
 * 15 minute slider interval
+* 90 minute travel-time range
 * Destinations within the selected travel time
 * Reachable-area percentage hidden
 
 Slider interval (§20.1), travel-time selection (§20.2), and reachable-area
-percentage (§20.3) are shipped.
+percentage (§20.3), and the extended travel-time range (§20.4) are shipped.
 
 ### 20.1 Slider Interval (Shipped)
 
 The user can choose a 1 minute, 5 minute, or 15 minute interval for the
 travel-time selector. This changes the available increments, not the meaning or
-accuracy of the travel-time estimate. The selectable ranges are 0–90, 0–90, and
-15–90 minutes respectively.
+accuracy of the travel-time estimate. On the default scale, the selectable ranges
+are 0–90, 0–90, and 15–90 minutes respectively. The optional extended scale raises
+only those upper bounds to 150 minutes (see §20.4).
 
 Changing to a finer interval preserves valid selected bounds. Changing to a
 coarser interval clamps a bound below the new minimum, otherwise moving it to the
 nearest available value. A Between range that would collapse remains at least one
 interval wide. Fine-interval sliders label zero and each 15-minute landmark. The
-5-minute interval shows a tick at each unlabelled 5-minute stop; the
-1-minute interval also shows smaller ticks for the intervening minutes.
+1-minute and 5-minute intervals share a tick at each unlabelled 5-minute stop;
+individual 1-minute stops are selectable without adding visual ticks.
 
 At every interval, boundary motion follows the latest slider selection without
 queueing intermediate targets or overshooting it. Reduced-motion preferences show
@@ -397,7 +399,21 @@ It updates when the starting points, travel-time bounds, or selection mode chang
 Without metadata or a loaded start, the product must not show a stale or guessed
 percentage. Shared links store the enabled setting as `area=1`.
 
-### 20.4 Relationship to the Core Experience
+### 20.4 Travel-Time Range (Shipped)
+
+The user can choose whether the travel-time selector ends at 90 or 150 minutes.
+The 90-minute range is the default. Extending the range changes only the upper
+endpoint: 1-minute and 5-minute intervals still start at 0, while the 15-minute
+interval still starts at 15. The extended selector retains labelled 15-minute
+landmarks through 150 minutes and the same 5-minute ticks for both fine intervals.
+
+Enabling the extended range preserves valid selected bounds. Returning to 90
+minutes preserves bounds at or below 90 and clamps higher bounds; a Between range
+that would collapse remains one interval wide. Boundary values above 90 use the
+existing 90+ brown while the value pill continues to show the exact minute. Shared
+links store the non-default range as `range=150`.
+
+### 20.5 Relationship to the Core Experience
 
 Advanced options refine Boundary Mode. Heatmap Mode remains the whole-island
 travel-time view described in §18. Switching views must preserve advanced
@@ -405,9 +421,9 @@ selections so they are still present when the user returns to Boundary Mode.
 
 While Heatmap Mode is active, the advanced controls are disabled and explain that
 they apply to Boundary Mode. Heatmap geometry, colours, legend, and frontier do not
-change in response to interval, Between, or area-percentage state. Shared Heatmap
-links may still carry `from`, `step`, and `area` so the selection is restored on
-return to Boundary Mode.
+change in response to interval, range, Between, or area-percentage state. Shared
+Heatmap links may still carry `from`, `step`, `range`, and `area` so the selection
+is restored on return to Boundary Mode.
 
 Any advanced option that affects the displayed result must be preserved in a
 shared link. Advanced options must remain visually secondary to the map and the

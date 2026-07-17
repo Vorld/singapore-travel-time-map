@@ -4,6 +4,7 @@ import type { GridDef } from './grid'
 
 export type TravelTimeSelectionMode = 'within' | 'between'
 export type TravelTimeIntervalMinutes = 1 | 5 | 15
+export type TravelTimeScaleMaximum = 90 | 150
 
 export interface TravelTimeSelection {
   mode: TravelTimeSelectionMode
@@ -14,12 +15,22 @@ export interface TravelTimeSelection {
 export const DEFAULT_INTERVAL_MINUTES: TravelTimeIntervalMinutes = 15
 export const DEFAULT_MINIMUM_MINUTES = DEFAULT_INTERVAL_MINUTES
 export const DEFAULT_MAXIMUM_MINUTES = 45
-export const MAXIMUM_MINUTES = 90
+export const DEFAULT_SCALE_MAXIMUM_MINUTES: TravelTimeScaleMaximum = 90
+export const EXTENDED_SCALE_MAXIMUM_MINUTES: TravelTimeScaleMaximum = 150
 
 export function isTravelTimeIntervalMinutes(
   value: number,
 ): value is TravelTimeIntervalMinutes {
   return value === 1 || value === 5 || value === 15
+}
+
+export function isTravelTimeScaleMaximum(
+  value: number,
+): value is TravelTimeScaleMaximum {
+  return (
+    value === DEFAULT_SCALE_MAXIMUM_MINUTES ||
+    value === EXTENDED_SCALE_MAXIMUM_MINUTES
+  )
 }
 
 export function minimumMinutesForInterval(
@@ -31,11 +42,12 @@ export function minimumMinutesForInterval(
 export function isSelectableMinutes(
   minutes: number,
   intervalMinutes: TravelTimeIntervalMinutes,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): boolean {
   return (
     Number.isInteger(minutes) &&
     minutes >= minimumMinutesForInterval(intervalMinutes) &&
-    minutes <= MAXIMUM_MINUTES &&
+    minutes <= scaleMaximumMinutes &&
     minutes % intervalMinutes === 0
   )
 }
@@ -44,14 +56,15 @@ export function isSelectableMinutes(
 export function snapMinutesToInterval(
   minutes: number,
   intervalMinutes: TravelTimeIntervalMinutes,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): number {
   const finiteMinutes = Number.isFinite(minutes) ? minutes : DEFAULT_MAXIMUM_MINUTES
   const clampedMinutes = Math.min(
-    MAXIMUM_MINUTES,
+    scaleMaximumMinutes,
     Math.max(minimumMinutesForInterval(intervalMinutes), finiteMinutes),
   )
   return Math.min(
-    MAXIMUM_MINUTES,
+    scaleMaximumMinutes,
     Math.max(
       minimumMinutesForInterval(intervalMinutes),
       Math.round(clampedMinutes / intervalMinutes) * intervalMinutes,
@@ -62,8 +75,9 @@ export function snapMinutesToInterval(
 export function normalizedMaximumMinutes(
   minutes: number,
   intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): number {
-  return snapMinutesToInterval(minutes, intervalMinutes)
+  return snapMinutesToInterval(minutes, intervalMinutes, scaleMaximumMinutes)
 }
 
 /**
@@ -75,9 +89,18 @@ export function boundsForBetweenMode(
   minimumMinutes: number,
   maximumMinutes: number,
   intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): Pick<TravelTimeSelection, 'minimumMinutes' | 'maximumMinutes'> {
-  const normalizedMinimum = snapMinutesToInterval(minimumMinutes, intervalMinutes)
-  const normalizedMaximum = snapMinutesToInterval(maximumMinutes, intervalMinutes)
+  const normalizedMinimum = snapMinutesToInterval(
+    minimumMinutes,
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
+  const normalizedMaximum = snapMinutesToInterval(
+    maximumMinutes,
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
 
   if (normalizedMinimum < normalizedMaximum) {
     return {
@@ -105,10 +128,15 @@ export function clampBetweenMinimum(
   minimumMinutes: number,
   maximumMinutes: number,
   intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): number {
-  const normalizedMaximum = snapMinutesToInterval(maximumMinutes, intervalMinutes)
+  const normalizedMaximum = snapMinutesToInterval(
+    maximumMinutes,
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
   return Math.min(
-    snapMinutesToInterval(minimumMinutes, intervalMinutes),
+    snapMinutesToInterval(minimumMinutes, intervalMinutes, scaleMaximumMinutes),
     Math.max(
       minimumMinutesForInterval(intervalMinutes),
       normalizedMaximum - intervalMinutes,
@@ -121,40 +149,48 @@ export function clampBetweenMaximum(
   maximumMinutes: number,
   minimumMinutes: number,
   intervalMinutes: TravelTimeIntervalMinutes = DEFAULT_INTERVAL_MINUTES,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): number {
-  const normalizedMinimum = snapMinutesToInterval(minimumMinutes, intervalMinutes)
+  const normalizedMinimum = snapMinutesToInterval(
+    minimumMinutes,
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
   return Math.min(
-    MAXIMUM_MINUTES,
+    scaleMaximumMinutes,
     Math.max(
-      snapMinutesToInterval(maximumMinutes, intervalMinutes),
+      snapMinutesToInterval(maximumMinutes, intervalMinutes, scaleMaximumMinutes),
       normalizedMinimum + intervalMinutes,
     ),
   )
 }
 
 /**
- * Normalize both remembered bounds after the interval changes. Coarsening can
- * collapse a narrow range onto one value; prefer advancing its upper bound, then
- * fall back to moving its lower bound when the range already ends at 90 minutes.
+ * Normalize both remembered bounds after the interval or scale changes. A change
+ * can collapse a narrow range onto one value; prefer advancing its upper bound,
+ * then fall back to moving its lower bound at the active scale maximum.
  */
-export function selectionBoundsForInterval(
+export function normalizedSelectionBounds(
   selection: TravelTimeSelection,
   intervalMinutes: TravelTimeIntervalMinutes,
+  scaleMaximumMinutes: TravelTimeScaleMaximum = DEFAULT_SCALE_MAXIMUM_MINUTES,
 ): Pick<TravelTimeSelection, 'minimumMinutes' | 'maximumMinutes'> {
   const minimumMinutes = snapMinutesToInterval(
     selection.minimumMinutes,
     intervalMinutes,
+    scaleMaximumMinutes,
   )
   const maximumMinutes = snapMinutesToInterval(
     selection.maximumMinutes,
     intervalMinutes,
+    scaleMaximumMinutes,
   )
 
   if (selection.mode === 'within' || minimumMinutes < maximumMinutes) {
     return { minimumMinutes, maximumMinutes }
   }
 
-  if (maximumMinutes + intervalMinutes <= MAXIMUM_MINUTES) {
+  if (maximumMinutes + intervalMinutes <= scaleMaximumMinutes) {
     return {
       minimumMinutes: maximumMinutes,
       maximumMinutes: maximumMinutes + intervalMinutes,
@@ -162,8 +198,8 @@ export function selectionBoundsForInterval(
   }
 
   return {
-    minimumMinutes: MAXIMUM_MINUTES - intervalMinutes,
-    maximumMinutes: MAXIMUM_MINUTES,
+    minimumMinutes: scaleMaximumMinutes - intervalMinutes,
+    maximumMinutes: scaleMaximumMinutes,
   }
 }
 

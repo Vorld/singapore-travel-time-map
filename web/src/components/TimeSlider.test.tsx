@@ -17,6 +17,7 @@ describe('TimeSlider', () => {
         minutes={45}
         onChange={vi.fn()}
         intervalMinutes={1}
+        scaleMaximumMinutes={90}
         selectionMode="within"
         minimumMinutes={15}
         areaPercentage={50}
@@ -48,6 +49,7 @@ describe('TimeSlider', () => {
         minutes={45}
         onChange={vi.fn()}
         intervalMinutes={15}
+        scaleMaximumMinutes={90}
         selectionMode="within"
         minimumMinutes={15}
         areaPercentage={null}
@@ -75,6 +77,7 @@ describe('TimeSlider', () => {
     const commonProps = {
       onChange: vi.fn(),
       intervalMinutes: 15 as const,
+      scaleMaximumMinutes: 90 as const,
       areaPercentage: null,
       onMinimumChange: vi.fn(),
       heatmap: false,
@@ -143,6 +146,7 @@ describe('TimeSlider', () => {
         minutes={60}
         onChange={onChange}
         intervalMinutes={15}
+        scaleMaximumMinutes={90}
         selectionMode="between"
         minimumMinutes={30}
         areaPercentage={null}
@@ -177,6 +181,7 @@ describe('TimeSlider', () => {
   it('uses true-zero fine ranges with restrained interval subdivisions', () => {
     const commonProps = {
       onChange: vi.fn(),
+      scaleMaximumMinutes: 90 as const,
       selectionMode: 'within' as const,
       minimumMinutes: 15,
       areaPercentage: null,
@@ -201,10 +206,7 @@ describe('TimeSlider', () => {
       'true',
     )
     expect(container.querySelectorAll('.time-tick')).toHaveLength(7)
-    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(84)
-    expect(container.querySelectorAll('.time-minor-tick.is-five-minute')).toHaveLength(
-      12,
-    )
+    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(12)
 
     rerender(<TimeSlider {...commonProps} minutes={50} intervalMinutes={5} />)
 
@@ -215,9 +217,47 @@ describe('TimeSlider', () => {
       Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
     ).toEqual(['0', '15', '30', '45', '60', '75', '90'])
     expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(12)
-    expect(container.querySelectorAll('.time-minor-tick.is-five-minute')).toHaveLength(
-      12,
+  })
+
+  it('extends the existing landmark and tick grammar through 150 minutes', () => {
+    const commonProps = {
+      onChange: vi.fn(),
+      selectionMode: 'within' as const,
+      minimumMinutes: 15,
+      areaPercentage: null,
+      onMinimumChange: vi.fn(),
+      heatmap: false,
+      startsCount: 1,
+      onToggleHeatmap: vi.fn(),
+      scaleMaximumMinutes: 150 as const,
+    }
+    const { container, rerender } = render(
+      <TimeSlider {...commonProps} minutes={150} intervalMinutes={15} />,
     )
+
+    const fifteenMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
+    expect(fifteenMinuteSlider.getAttribute('min')).toBe('15')
+    expect(fifteenMinuteSlider.getAttribute('max')).toBe('150')
+    expect(
+      Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
+    ).toEqual(['15', '30', '45', '60', '75', '90', '105', '120', '135', '150'])
+    expect(container.querySelectorAll('.time-tick')).toHaveLength(10)
+    expect(container.querySelector('.time-minor-ticks')).toBeNull()
+
+    rerender(<TimeSlider {...commonProps} minutes={149} intervalMinutes={1} />)
+
+    const oneMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
+    expect(oneMinuteSlider.getAttribute('min')).toBe('0')
+    expect(oneMinuteSlider.getAttribute('max')).toBe('150')
+    expect(oneMinuteSlider.getAttribute('step')).toBe('1')
+    expect(
+      Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
+    ).toEqual(['0', '15', '30', '45', '60', '75', '90', '105', '120', '135', '150'])
+    expect(container.querySelectorAll('.time-tick')).toHaveLength(11)
+    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(20)
+
+    rerender(<TimeSlider {...commonProps} minutes={145} intervalMinutes={5} />)
+    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(20)
   })
 
   it('applies a fine interval to both Between handles', () => {
@@ -226,6 +266,7 @@ describe('TimeSlider', () => {
         minutes={47}
         onChange={vi.fn()}
         intervalMinutes={1}
+        scaleMaximumMinutes={90}
         selectionMode="between"
         minimumMinutes={7}
         areaPercentage={null}
@@ -250,6 +291,7 @@ describe('TimeSlider', () => {
     const commonProps = {
       onChange: vi.fn(),
       intervalMinutes: 1 as const,
+      scaleMaximumMinutes: 90 as const,
       selectionMode: 'within' as const,
       minimumMinutes: 15,
       areaPercentage: null,
@@ -283,6 +325,7 @@ describe('TimeSlider', () => {
       minutes: 45,
       onChange: vi.fn(),
       intervalMinutes: 15 as const,
+      scaleMaximumMinutes: 90 as const,
       selectionMode: 'within' as const,
       minimumMinutes: 15,
       onMinimumChange: vi.fn(),

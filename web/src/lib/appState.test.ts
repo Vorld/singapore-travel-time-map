@@ -29,6 +29,7 @@ describe('appReducer bootstrap', () => {
         minutes: 60,
         view: 'heatmap',
         intervalMinutes: 15,
+        scaleMaximumMinutes: 90,
         selectionMode: 'within',
         minimumMinutes: 15,
         showAreaPercentage: true,
@@ -225,6 +226,64 @@ describe('appReducer view controls', () => {
     expect(state.view).toBe(original.view)
   })
 
+  it('extends the slider maximum without changing valid bounds', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'scaleMaximumChanged', scaleMaximumMinutes: 150 },
+    })
+
+    expect(state).toMatchObject({
+      minutes: 45,
+      advancedOptions: {
+        intervalMinutes: 15,
+        scaleMaximumMinutes: 150,
+        minimumMinutes: 15,
+      },
+    })
+  })
+
+  it('clamps an extended Between range when returning to 90 minutes', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 150,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          scaleMaximumMinutes: 150,
+          selectionMode: 'between',
+          minimumMinutes: 120,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'scaleMaximumChanged', scaleMaximumMinutes: 90 },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 90,
+      advancedOptions: {
+        scaleMaximumMinutes: 90,
+        selectionMode: 'between',
+        minimumMinutes: 75,
+      },
+    })
+  })
+
+  it('allows the selected time to reach the active extended maximum', () => {
+    const extended = {
+      ...INITIAL_APP_STATE,
+      advancedOptions: {
+        ...INITIAL_APP_STATE.advancedOptions,
+        scaleMaximumMinutes: 150 as const,
+      },
+    }
+
+    expect(appReducer(extended, { type: 'setMinutes', minutes: 150 }).minutes).toBe(
+      150,
+    )
+  })
+
   it('preserves valid bounds on a finer interval and clamps to a higher minimum', () => {
     const finer = appReducer(INITIAL_APP_STATE, {
       type: 'advancedOptionsChanged',
@@ -367,6 +426,7 @@ describe('appReducer view controls', () => {
       minutes: 75,
       view: 'reach',
       intervalMinutes: 15,
+      scaleMaximumMinutes: 90,
       selectionMode: 'between',
       minimumMinutes: 30,
       showAreaPercentage: false,
@@ -384,6 +444,7 @@ describe('appReducer view controls', () => {
       minutes: 47,
       view: 'heatmap',
       intervalMinutes: 1,
+      scaleMaximumMinutes: 90,
       selectionMode: 'between',
       minimumMinutes: 7,
       showAreaPercentage: false,
@@ -406,6 +467,7 @@ describe('appReducer view controls', () => {
       minutes: 5,
       view: 'reach',
       intervalMinutes: 5,
+      scaleMaximumMinutes: 90,
       selectionMode: 'between',
       minimumMinutes: 0,
       showAreaPercentage: true,

@@ -832,15 +832,10 @@ body {
   top: calc(50% + 0.1875rem);
   left: calc(14px + var(--t) * (100% - 28px));
   width: 1px;
-  height: 2px;
-  background: var(--text-soft);
-  opacity: 0.4;
-  transform: translateX(-50%);
-}
-
-.time-minor-tick.is-five-minute {
   height: 4px;
+  background: var(--text-soft);
   opacity: 0.6;
+  transform: translateX(-50%);
 }
 
 .time-tick {

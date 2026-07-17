@@ -167,7 +167,8 @@ Written once per precomputation run. The web app reads this first and derives *a
 
 A raw byte array, length = `rows × cols`. Byte at index `i` = median travel time in **minutes** from this origin cell to destination cell `i`.
 
-- `0–254` = minutes (values above 150 are clamped during packing; nothing in the UI needs them)
+- `0–254` = minutes (the current v1 computation runs through 150 minutes, which is
+  also the optional extended UI ceiling)
 - `255` = unreachable / not a land cell
 
 The format is raw bytes. Objects are uploaded pre-gzipped (`Content-Encoding: gzip`)
@@ -295,11 +296,13 @@ interface AppState {
 
 `appState.ts` owns transitions through a reducer and delegates ordinary nested
 advanced-option transitions to `advancedOptions.ts`. It also enforces the cross-state
-range and interval invariants because the interval and lower bound are nested while
-`minutes` remains the primary upper bound. `timeSelection.ts` owns the framework-free
-0–90 one-minute and five-minute grids, the 15–90 fifteen-minute grid, nearest-step
-normalization, Between constraints, and the canonical selection mask used by geometry
-and the matching-cell count used by area percentage. Dataset
+range, scale-maximum, and interval invariants because those settings and the lower
+bound are nested while `minutes` remains the primary upper bound. `timeSelection.ts`
+owns the framework-free interval grids on the default 90-minute or extended
+150-minute scale, nearest-step normalization, Between constraints, and the canonical
+selection mask used by geometry and the matching-cell count used by area percentage.
+One- and five-minute grids start at zero; the 15-minute grid starts at 15 on both
+scales. Dataset
 metadata and URL-hydration progress are local to `useAppBootstrap`;
 `useAnimatedTravelTimeSelection` continuously follows the latest whole-minute bounds
 without restarting on every slider event, while `useTravelGeometry` derives map
@@ -307,8 +310,8 @@ geometry from those animated bounds rather than storing geometry in app state.
 
 `url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>`. Between
 mode adds `&from=<lowerMinutes>`; non-default intervals add `&step=1` or `&step=5`;
-area-percentage visibility adds `&area=1`; Heatmap mode adds `&view=heat`. Bounds must
-be on the declared interval's grid. A valid
+the non-default scale adds `&range=150`; area-percentage visibility adds `&area=1`;
+Heatmap mode adds `&view=heat`. Bounds must be on the declared interval and scale. A valid
 `from` below `t` restores Between mode, while missing or invalid `from` keeps the
 backward-compatible Within default. Missing or invalid `step` keeps the legacy
 15-minute grid. The parser still accepts the older `lat`/`lng` and `starts` inputs.
@@ -334,11 +337,13 @@ an existing link cannot overwrite it with empty state.
    without constructing a second contour.
 6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
    markers. The slider uses actual minute values on the selected interval grid,
-   including true zero on the one- and five-minute grids, and derives intermediate
-   colours from the heatmap ramp. Fine grids retain labelled 15-minute landmarks and
-   add unlabelled interval ticks. When enabled in Boundary Mode, a secondary pill before
-   the time value shows the area percentage. Slider changes recompute from memory;
-   selecting or replacing a start is the only action that fetches another origin file.
+   including true zero on the one- and five-minute grids, and can extend its upper
+   endpoint from 90 to 150 without changing its lower endpoint. Fine grids retain
+   labelled 15-minute landmarks and share unlabelled 5-minute ticks; the 15-minute
+   grid retains station marks only. Boundary colours above 90 remain the heatmap's
+   90+ brown. When enabled in Boundary Mode, a secondary pill before the time value
+   shows the area percentage. Slider changes recompute from memory; selecting or
+   replacing a start is the only action that fetches another origin file.
 7. `useUrlSync` serializes successful state changes. `StatusNotices` renders loading,
    placement, no-overlap, and error feedback.
 

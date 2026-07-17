@@ -3,11 +3,14 @@ import {
   boundsForBetweenMode,
   DEFAULT_INTERVAL_MINUTES,
   DEFAULT_MAXIMUM_MINUTES,
+  DEFAULT_SCALE_MAXIMUM_MINUTES,
   isSelectableMinutes,
   isTravelTimeIntervalMinutes,
+  isTravelTimeScaleMaximum,
   minimumMinutesForInterval,
   snapMinutesToInterval,
   type TravelTimeIntervalMinutes,
+  type TravelTimeScaleMaximum,
   type TravelTimeSelection,
   type TravelTimeSelectionMode,
 } from './timeSelection'
@@ -19,6 +22,7 @@ export interface ParsedUrlState {
   point: { lat: number; lng: number } | null
   minutes: number
   intervalMinutes: TravelTimeIntervalMinutes
+  scaleMaximumMinutes: TravelTimeScaleMaximum
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
   showAreaPercentage: boolean
@@ -32,13 +36,21 @@ function parseInterval(raw: string | null): TravelTimeIntervalMinutes {
     : DEFAULT_INTERVAL_MINUTES
 }
 
+function parseScaleMaximum(raw: string | null): TravelTimeScaleMaximum {
+  const scaleMaximumMinutes = Number(raw)
+  return isTravelTimeScaleMaximum(scaleMaximumMinutes)
+    ? scaleMaximumMinutes
+    : DEFAULT_SCALE_MAXIMUM_MINUTES
+}
+
 function parseMinutes(
   raw: string | null,
   intervalMinutes: TravelTimeIntervalMinutes,
+  scaleMaximumMinutes: TravelTimeScaleMaximum,
 ): number {
   if (raw === null || raw.trim() === '') return DEFAULT_MAXIMUM_MINUTES
   const minutes = Number(raw)
-  return isSelectableMinutes(minutes, intervalMinutes)
+  return isSelectableMinutes(minutes, intervalMinutes, scaleMaximumMinutes)
     ? minutes
     : DEFAULT_MAXIMUM_MINUTES
 }
@@ -70,20 +82,30 @@ export function parseUrlState(search: string): ParsedUrlState | null {
 
   if (cellIds.length === 0 && !point) return null
   const intervalMinutes = parseInterval(params.get('step'))
-  const minutes = parseMinutes(params.get('t'), intervalMinutes)
+  const scaleMaximumMinutes = parseScaleMaximum(params.get('range'))
+  const minutes = parseMinutes(
+    params.get('t'),
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
   const rawMinimum = params.get('from')
   const rawMinimumMinutes =
     rawMinimum === null || rawMinimum.trim() === ''
       ? Number.NaN
       : Number(rawMinimum)
   const hasValidRange =
-    isSelectableMinutes(rawMinimumMinutes, intervalMinutes) &&
+    isSelectableMinutes(
+      rawMinimumMinutes,
+      intervalMinutes,
+      scaleMaximumMinutes,
+    ) &&
     rawMinimumMinutes < minutes
   return {
     cellIds,
     point,
     minutes,
     intervalMinutes,
+    scaleMaximumMinutes,
     selectionMode: hasValidRange ? 'between' : 'within',
     minimumMinutes: hasValidRange
       ? rawMinimumMinutes
@@ -97,6 +119,7 @@ export function serializeUrlState(
   starts: readonly { cellId: number }[],
   selection: TravelTimeSelection,
   intervalMinutes: TravelTimeIntervalMinutes,
+  scaleMaximumMinutes: TravelTimeScaleMaximum,
   showAreaPercentage: boolean,
   view: UrlView,
 ): string {
@@ -108,12 +131,14 @@ export function serializeUrlState(
           selection.minimumMinutes,
           selection.maximumMinutes,
           intervalMinutes,
+          scaleMaximumMinutes,
         )
       : {
           minimumMinutes: selection.minimumMinutes,
           maximumMinutes: snapMinutesToInterval(
             selection.maximumMinutes,
             intervalMinutes,
+            scaleMaximumMinutes,
           ),
         }
   params.set('s', starts.slice(0, MAX_STARTS).map((start) => start.cellId).join(','))
@@ -121,6 +146,9 @@ export function serializeUrlState(
   if (selection.mode === 'between') params.set('from', String(bounds.minimumMinutes))
   if (intervalMinutes !== DEFAULT_INTERVAL_MINUTES) {
     params.set('step', String(intervalMinutes))
+  }
+  if (scaleMaximumMinutes !== DEFAULT_SCALE_MAXIMUM_MINUTES) {
+    params.set('range', String(scaleMaximumMinutes))
   }
   if (showAreaPercentage) params.set('area', '1')
   if (view === 'heatmap') params.set('view', 'heat')

@@ -5,7 +5,7 @@ import {
   clampBetweenMinimum,
   hasTravelTimeSelectionMatch,
   isSelectableMinutes,
-  selectionBoundsForInterval,
+  normalizedSelectionBounds,
   snapMinutesToInterval,
   travelTimeSelectionAreaResult,
 } from './timeSelection'
@@ -22,6 +22,11 @@ describe('travel-time interval grids', () => {
     expect(isSelectableMinutes(4, 5)).toBe(false)
     expect(isSelectableMinutes(14, 15)).toBe(false)
     expect(isSelectableMinutes(91, 1)).toBe(false)
+    expect(isSelectableMinutes(150, 1, 150)).toBe(true)
+    expect(isSelectableMinutes(150, 5, 150)).toBe(true)
+    expect(isSelectableMinutes(150, 15, 150)).toBe(true)
+    expect(isSelectableMinutes(0, 15, 150)).toBe(false)
+    expect(isSelectableMinutes(151, 1, 150)).toBe(false)
   })
 
   it('snaps to the nearest valid value and clamps at each endpoint', () => {
@@ -33,37 +38,53 @@ describe('travel-time interval grids', () => {
     expect(snapMinutesToInterval(47, 5)).toBe(45)
     expect(snapMinutesToInterval(89, 5)).toBe(90)
     expect(snapMinutesToInterval(47, 1)).toBe(47)
+    expect(snapMinutesToInterval(149, 15, 150)).toBe(150)
+    expect(snapMinutesToInterval(151, 1, 150)).toBe(150)
   })
 
   it('preserves fine-compatible bounds and repairs coarsened ranges', () => {
     expect(
-      selectionBoundsForInterval(
+      normalizedSelectionBounds(
         { mode: 'between', minimumMinutes: 15, maximumMinutes: 45 },
         1,
       ),
     ).toEqual({ minimumMinutes: 15, maximumMinutes: 45 })
     expect(
-      selectionBoundsForInterval(
+      normalizedSelectionBounds(
         { mode: 'between', minimumMinutes: 6, maximumMinutes: 7 },
         5,
       ),
     ).toEqual({ minimumMinutes: 5, maximumMinutes: 10 })
     expect(
-      selectionBoundsForInterval(
+      normalizedSelectionBounds(
         { mode: 'between', minimumMinutes: 0, maximumMinutes: 1 },
         5,
       ),
     ).toEqual({ minimumMinutes: 0, maximumMinutes: 5 })
     expect(
-      selectionBoundsForInterval(
+      normalizedSelectionBounds(
         { mode: 'between', minimumMinutes: 0, maximumMinutes: 5 },
         15,
       ),
     ).toEqual({ minimumMinutes: 15, maximumMinutes: 30 })
     expect(
-      selectionBoundsForInterval(
+      normalizedSelectionBounds(
         { mode: 'between', minimumMinutes: 88, maximumMinutes: 89 },
         15,
+      ),
+    ).toEqual({ minimumMinutes: 75, maximumMinutes: 90 })
+    expect(
+      normalizedSelectionBounds(
+        { mode: 'between', minimumMinutes: 120, maximumMinutes: 150 },
+        15,
+        150,
+      ),
+    ).toEqual({ minimumMinutes: 120, maximumMinutes: 150 })
+    expect(
+      normalizedSelectionBounds(
+        { mode: 'between', minimumMinutes: 120, maximumMinutes: 150 },
+        15,
+        90,
       ),
     ).toEqual({ minimumMinutes: 75, maximumMinutes: 90 })
   })
@@ -112,6 +133,8 @@ describe('Between-mode bounds', () => {
     expect(clampBetweenMaximum(15, 60)).toBe(75)
     expect(clampBetweenMinimum(49, 50, 5)).toBe(45)
     expect(clampBetweenMaximum(46, 45, 5)).toBe(50)
+    expect(clampBetweenMaximum(150, 120, 15, 150)).toBe(150)
+    expect(clampBetweenMinimum(149, 150, 1, 150)).toBe(149)
   })
 })
 

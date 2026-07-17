@@ -10,8 +10,9 @@ import {
   clampBetweenMaximum,
   clampBetweenMinimum,
   normalizedMaximumMinutes,
-  selectionBoundsForInterval,
+  normalizedSelectionBounds,
   type TravelTimeIntervalMinutes,
+  type TravelTimeScaleMaximum,
   type TravelTimeSelectionMode,
 } from './timeSelection'
 import type { UrlView } from './url'
@@ -36,6 +37,7 @@ export type AppAction =
       minutes: number
       view: UrlView
       intervalMinutes: TravelTimeIntervalMinutes
+      scaleMaximumMinutes: TravelTimeScaleMaximum
       selectionMode: TravelTimeSelectionMode
       minimumMinutes: number
       showAreaPercentage: boolean
@@ -109,15 +111,18 @@ function beginBootstrap(
           action.minimumMinutes,
           action.minutes,
           action.intervalMinutes,
+          action.scaleMaximumMinutes,
         )
       : {
           minimumMinutes: normalizedMaximumMinutes(
             action.minimumMinutes,
             action.intervalMinutes,
+            action.scaleMaximumMinutes,
           ),
           maximumMinutes: normalizedMaximumMinutes(
             action.minutes,
             action.intervalMinutes,
+            action.scaleMaximumMinutes,
           ),
         }
 
@@ -130,6 +135,7 @@ function beginBootstrap(
     advancedOptions: {
       ...state.advancedOptions,
       intervalMinutes: action.intervalMinutes,
+      scaleMaximumMinutes: action.scaleMaximumMinutes,
       selectionMode: action.selectionMode,
       minimumMinutes: bounds.minimumMinutes,
       showAreaPercentage: action.showAreaPercentage,
@@ -139,7 +145,12 @@ function beginBootstrap(
 
 function setMaximumMinutes(state: AppState, minutes: number): AppState {
   const intervalMinutes = state.advancedOptions.intervalMinutes
-  const normalizedMinutes = normalizedMaximumMinutes(minutes, intervalMinutes)
+  const scaleMaximumMinutes = state.advancedOptions.scaleMaximumMinutes
+  const normalizedMinutes = normalizedMaximumMinutes(
+    minutes,
+    intervalMinutes,
+    scaleMaximumMinutes,
+  )
   return {
     ...state,
     minutes:
@@ -148,6 +159,7 @@ function setMaximumMinutes(state: AppState, minutes: number): AppState {
             normalizedMinutes,
             state.advancedOptions.minimumMinutes,
             intervalMinutes,
+            scaleMaximumMinutes,
           )
         : normalizedMinutes,
   }
@@ -158,13 +170,34 @@ function applyAdvancedOptionsAction(
   action: AdvancedOptionsAction,
 ): AppState {
   if (action.type === 'intervalChanged') {
-    const bounds = selectionBoundsForInterval(
+    const bounds = normalizedSelectionBounds(
       {
         mode: state.advancedOptions.selectionMode,
         minimumMinutes: state.advancedOptions.minimumMinutes,
         maximumMinutes: state.minutes,
       },
       action.intervalMinutes,
+      state.advancedOptions.scaleMaximumMinutes,
+    )
+    return {
+      ...state,
+      minutes: bounds.maximumMinutes,
+      advancedOptions: {
+        ...advancedOptionsReducer(state.advancedOptions, action),
+        minimumMinutes: bounds.minimumMinutes,
+      },
+    }
+  }
+
+  if (action.type === 'scaleMaximumChanged') {
+    const bounds = normalizedSelectionBounds(
+      {
+        mode: state.advancedOptions.selectionMode,
+        minimumMinutes: state.advancedOptions.minimumMinutes,
+        maximumMinutes: state.minutes,
+      },
+      state.advancedOptions.intervalMinutes,
+      action.scaleMaximumMinutes,
     )
     return {
       ...state,
@@ -181,6 +214,7 @@ function applyAdvancedOptionsAction(
       state.advancedOptions.minimumMinutes,
       state.minutes,
       state.advancedOptions.intervalMinutes,
+      state.advancedOptions.scaleMaximumMinutes,
     )
     return {
       ...state,
@@ -204,6 +238,7 @@ function applyAdvancedOptionsAction(
           action.minimumMinutes,
           state.minutes,
           state.advancedOptions.intervalMinutes,
+          state.advancedOptions.scaleMaximumMinutes,
         ),
       }),
     }

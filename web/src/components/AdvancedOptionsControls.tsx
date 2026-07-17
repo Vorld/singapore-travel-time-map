@@ -3,6 +3,7 @@ import {
   type AdvancedIntervalMinutes,
   type AdvancedOptionsAction,
   type AdvancedOptionsValue,
+  type AdvancedScaleMaximum,
   type AdvancedSelectionMode,
 } from '../lib/advancedOptions'
 
@@ -13,6 +14,7 @@ interface AdvancedOptionsControlsProps {
 }
 
 const INTERVALS: readonly AdvancedIntervalMinutes[] = [1, 5, 15]
+const SCALE_MAXIMUMS: readonly AdvancedScaleMaximum[] = [90, 150]
 const SELECTION_MODES: readonly AdvancedSelectionMode[] = ['within', 'between']
 
 export function AdvancedOptionsControls({
@@ -47,6 +49,33 @@ export function AdvancedOptionsControls({
                 onChange={() => onAction({ type: 'intervalChanged', intervalMinutes: interval })}
               />
               <span>{interval} min</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="advanced-options-section" disabled={disabled}>
+        <legend>Travel-time range</legend>
+        <p className="advanced-options-description">
+          Choose how far the slider extends.
+        </p>
+        <div className="advanced-options-segments">
+          {SCALE_MAXIMUMS.map((scaleMaximumMinutes) => (
+            <label className="advanced-options-segment" key={scaleMaximumMinutes}>
+              <input
+                type="radio"
+                name={`${idPrefix}-scale-maximum`}
+                value={scaleMaximumMinutes}
+                disabled={disabled}
+                checked={value.scaleMaximumMinutes === scaleMaximumMinutes}
+                onChange={() =>
+                  onAction({
+                    type: 'scaleMaximumChanged',
+                    scaleMaximumMinutes,
+                  })
+                }
+              />
+              <span>{scaleMaximumMinutes} min</span>
             </label>
           ))}
         </div>

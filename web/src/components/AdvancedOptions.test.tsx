@@ -325,6 +325,7 @@ describe('AdvancedOptions', () => {
     fireEvent.click(trigger)
 
     expect(screen.getByRole<HTMLInputElement>('radio', { name: '15 min' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '90 min' }).checked).toBe(true)
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Within' }).checked).toBe(true)
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
       false,
@@ -335,12 +336,16 @@ describe('AdvancedOptions', () => {
     ).toBeNull()
 
     fireEvent.click(screen.getByRole('radio', { name: '5 min' }))
+    fireEvent.click(screen.getByRole('radio', { name: '150 min' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Between' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Show area percentage' }))
     fireEvent.click(screen.getByRole('button', { name: 'Close advanced options' }))
     fireEvent.click(trigger)
 
     expect(screen.getByRole<HTMLInputElement>('radio', { name: '5 min' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '150 min' }).checked).toBe(
+      true,
+    )
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Between' }).checked).toBe(true)
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
       true,
@@ -359,6 +364,7 @@ describe('AdvancedOptions', () => {
       ),
     ).toBeTruthy()
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Between' }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '150 min' }).disabled).toBe(true)
     expect(
       screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).disabled,
     ).toBe(true)

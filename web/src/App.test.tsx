@@ -185,6 +185,66 @@ describe('App bootstrap', () => {
 })
 
 describe('App selection', () => {
+  it('extends only the slider maximum and preserves it through Heatmap', async () => {
+    window.history.replaceState(null, '', '/?s=0&t=90')
+    fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 90, 120, 150]))
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: 'Start 1, selected' })
+    const initialSlider = screen.getByRole<HTMLInputElement>('slider', {
+      name: 'Travel time',
+    })
+    expect(initialSlider.min).toBe('15')
+    expect(initialSlider.max).toBe('90')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }))
+    fireEvent.click(screen.getByRole('radio', { name: '150 min' }))
+
+    const extendedSlider = screen.getByRole<HTMLInputElement>('slider', {
+      name: 'Travel time',
+    })
+    expect(extendedSlider.min).toBe('15')
+    expect(extendedSlider.max).toBe('150')
+    expect(extendedSlider.value).toBe('90')
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=90&range=150'),
+    )
+
+    fireEvent.change(extendedSlider, { target: { value: '150' } })
+    expect(
+      screen.getByRole('slider', { name: 'Travel time' }).getAttribute('aria-valuetext'),
+    ).toBe('within 150 minutes')
+    expect(screen.getByTestId('map-view').getAttribute('data-area-color')).toBe(
+      '#9d5b25',
+    )
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=150&range=150'),
+    )
+
+    const heatmapToggle = screen.getByRole('button', { name: 'Heatmap' })
+    fireEvent.click(heatmapToggle)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '150 min' }).disabled).toBe(
+      true,
+    )
+    await waitFor(() =>
+      expect(window.location.search).toBe('?s=0&t=150&range=150&view=heat'),
+    )
+
+    fireEvent.click(heatmapToggle)
+    expect(
+      screen.getByRole<HTMLInputElement>('slider', { name: 'Travel time' }).max,
+    ).toBe('150')
+    fireEvent.click(screen.getByRole('radio', { name: '90 min' }))
+
+    const restoredSlider = screen.getByRole<HTMLInputElement>('slider', {
+      name: 'Travel time',
+    })
+    expect(restoredSlider.max).toBe('90')
+    expect(restoredSlider.value).toBe('90')
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=90'))
+  })
+
   it('wires fine intervals through Within and Between without refetching', async () => {
     window.history.replaceState(null, '', '/?s=0&t=60')
     fetchOriginMock.mockResolvedValueOnce(new Uint8Array([0, 15, 30, 255]))

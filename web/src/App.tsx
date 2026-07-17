@@ -67,6 +67,7 @@ function App() {
     state.starts,
     selection,
     state.advancedOptions.intervalMinutes,
+    state.advancedOptions.scaleMaximumMinutes,
     state.advancedOptions.showAreaPercentage,
     state.view,
   )
@@ -144,6 +145,7 @@ function App() {
           minutes={state.minutes}
           onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
           intervalMinutes={state.advancedOptions.intervalMinutes}
+          scaleMaximumMinutes={state.advancedOptions.scaleMaximumMinutes}
           selectionMode={state.advancedOptions.selectionMode}
           minimumMinutes={state.advancedOptions.minimumMinutes}
           areaPercentage={

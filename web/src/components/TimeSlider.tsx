@@ -7,9 +7,9 @@ import {
 } from 'react'
 import { rampGradientStops, TIME_STOPS } from '../lib/travelTimeColors'
 import {
-  MAXIMUM_MINUTES,
   minimumMinutesForInterval,
   type TravelTimeIntervalMinutes,
+  type TravelTimeScaleMaximum,
   type TravelTimeSelectionMode,
 } from '../lib/timeSelection'
 
@@ -17,6 +17,7 @@ interface Props {
   minutes: number
   onChange: (minutes: number) => void
   intervalMinutes: TravelTimeIntervalMinutes
+  scaleMaximumMinutes: TravelTimeScaleMaximum
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
   areaPercentage: number | null
@@ -32,16 +33,25 @@ const RAMP = `linear-gradient(90deg in oklab, ${rampGradientStops()})`
 const FIRST = TIME_STOPS[0].minutes
 const LAST = TIME_STOPS[TIME_STOPS.length - 1].minutes
 const VALUE_SWAP_DURATION_MS = 240
-const ONE_MINUTE_TICKS = Array.from(
-  { length: MAXIMUM_MINUTES - 1 },
-  (_, index) => index + 1,
-).filter((minutes) => minutes % FIRST !== 0)
-const FIVE_MINUTE_TICKS = ONE_MINUTE_TICKS.filter(
-  (minutes) => minutes % 5 === 0,
-)
+const MINOR_TICK_INTERVAL_MINUTES = 5
 const AREA_PERCENTAGE_FORMAT = new Intl.NumberFormat('en-SG', {
   maximumFractionDigits: 1,
 })
+
+function minuteSequence(
+  minimumMinutes: number,
+  maximumMinutes: number,
+  intervalMinutes: number,
+): number[] {
+  if (minimumMinutes > maximumMinutes) return []
+  return Array.from(
+    {
+      length:
+        Math.floor((maximumMinutes - minimumMinutes) / intervalMinutes) + 1,
+    },
+    (_, index) => minimumMinutes + index * intervalMinutes,
+  )
+}
 
 function normalizedAreaPercentage(percentage: number): number {
   return Math.min(100, Math.max(0, percentage))
@@ -182,6 +192,7 @@ export function TimeSlider({
   minutes,
   onChange,
   intervalMinutes,
+  scaleMaximumMinutes,
   selectionMode,
   minimumMinutes,
   areaPercentage,
@@ -192,22 +203,25 @@ export function TimeSlider({
 }: Props) {
   const isBetween = selectionMode === 'between'
   const rangeMinimum = minimumMinutesForInterval(intervalMinutes)
-  const rangeSpan = MAXIMUM_MINUTES - rangeMinimum
+  const rangeSpan = scaleMaximumMinutes - rangeMinimum
   const progressForMinutes = (value: number) =>
     (value - rangeMinimum) / rangeSpan
   const startMinutes = isBetween ? minimumMinutes : rangeMinimum
   const startProgress = progressForMinutes(startMinutes)
   const endProgress = progressForMinutes(minutes)
-  const boundaryLabels =
-    intervalMinutes === FIRST
-      ? TIME_STOPS.map((stop) => stop.minutes)
-      : [0, ...TIME_STOPS.map((stop) => stop.minutes)]
+  const boundaryLabels = minuteSequence(
+    rangeMinimum,
+    scaleMaximumMinutes,
+    FIRST,
+  )
   const minorTickMinutes =
-    intervalMinutes === 1
-      ? ONE_MINUTE_TICKS
-      : intervalMinutes === 5
-        ? FIVE_MINUTE_TICKS
-        : []
+    intervalMinutes === FIRST
+      ? []
+      : minuteSequence(
+          rangeMinimum + MINOR_TICK_INTERVAL_MINUTES,
+          scaleMaximumMinutes - MINOR_TICK_INTERVAL_MINUTES,
+          MINOR_TICK_INTERVAL_MINUTES,
+        ).filter((minutes) => minutes % FIRST !== 0)
   const labelMinutes = heatmap
     ? TIME_STOPS.map((stop) => stop.minutes)
     : boundaryLabels
@@ -299,9 +313,7 @@ export function TimeSlider({
               {minorTickMinutes.map((tickMinutes) => (
                 <span
                   key={tickMinutes}
-                  className={`time-minor-tick${
-                    tickMinutes % 5 === 0 ? ' is-five-minute' : ''
-                  }`}
+                  className="time-minor-tick"
                   style={
                     { '--t': progressForMinutes(tickMinutes) } as CSSProperties
                   }
@@ -325,7 +337,7 @@ export function TimeSlider({
             className="time-range-minimum"
             type="range"
             min={rangeMinimum}
-            max={MAXIMUM_MINUTES}
+            max={scaleMaximumMinutes}
             step={intervalMinutes}
             value={minimumMinutes}
             disabled={!isBetween}
@@ -341,7 +353,7 @@ export function TimeSlider({
             className={isBetween ? 'time-range-maximum' : undefined}
             type="range"
             min={rangeMinimum}
-            max={MAXIMUM_MINUTES}
+            max={scaleMaximumMinutes}
             step={intervalMinutes}
             value={minutes}
             aria-label={isBetween ? 'Maximum travel time' : 'Travel time'}

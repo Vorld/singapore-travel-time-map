@@ -11,13 +11,18 @@ describe('advancedOptionsReducer', () => {
       type: 'selectionModeChanged',
       selectionMode: 'between',
     })
-    const percentage = advancedOptionsReducer(selection, {
+    const scale = advancedOptionsReducer(selection, {
+      type: 'scaleMaximumChanged',
+      scaleMaximumMinutes: 150,
+    })
+    const percentage = advancedOptionsReducer(scale, {
       type: 'areaPercentageVisibilityChanged',
       visible: true,
     })
 
     expect(percentage).toEqual({
       intervalMinutes: 5,
+      scaleMaximumMinutes: 150,
       selectionMode: 'between',
       minimumMinutes: 15,
       showAreaPercentage: true,

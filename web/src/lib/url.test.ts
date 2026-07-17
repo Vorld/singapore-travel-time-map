@@ -13,6 +13,7 @@ describe('parseUrlState', () => {
       point: null,
       minutes: 60,
       intervalMinutes: 15,
+      scaleMaximumMinutes: 90,
       selectionMode: 'within',
       minimumMinutes: 15,
       showAreaPercentage: false,
@@ -26,6 +27,7 @@ describe('parseUrlState', () => {
       point: { lat: 1.3, lng: 103.8 },
       minutes: 30,
       intervalMinutes: 15,
+      scaleMaximumMinutes: 90,
       selectionMode: 'within',
       minimumMinutes: 15,
       showAreaPercentage: false,
@@ -50,6 +52,30 @@ describe('parseUrlState', () => {
       minutes: 0,
       intervalMinutes: 5,
       minimumMinutes: 0,
+    })
+  })
+
+  it('parses the extended scale before validating its bounds', () => {
+    expect(parseUrlState('?s=9&t=150&range=150')).toMatchObject({
+      minutes: 150,
+      intervalMinutes: 15,
+      scaleMaximumMinutes: 150,
+      minimumMinutes: 15,
+    })
+    expect(
+      parseUrlState('?s=9&t=150&from=120&step=5&range=150&view=heat'),
+    ).toMatchObject({
+      minutes: 150,
+      intervalMinutes: 5,
+      scaleMaximumMinutes: 150,
+      selectionMode: 'between',
+      minimumMinutes: 120,
+      view: 'heatmap',
+    })
+    expect(parseUrlState('?s=9&t=150')?.minutes).toBe(45)
+    expect(parseUrlState('?s=9&t=150&range=120')).toMatchObject({
+      minutes: 45,
+      scaleMaximumMinutes: 90,
     })
   })
 
@@ -108,7 +134,7 @@ describe('serializeUrlState', () => {
   })
 
   it('omits URL state before any start exists', () => {
-    expect(serializeUrlState([], within(45), 15, false, 'reach')).toBe('')
+    expect(serializeUrlState([], within(45), 15, 90, false, 'reach')).toBe('')
   })
 
   it('serializes starts in numbering order', () => {
@@ -117,6 +143,7 @@ describe('serializeUrlState', () => {
         [{ cellId: 7 }, { cellId: 3 }],
         within(75),
         15,
+        90,
         false,
         'reach',
       ),
@@ -124,7 +151,7 @@ describe('serializeUrlState', () => {
   })
 
   it('preserves single-start heatmap view', () => {
-    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, false, 'heatmap')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, 90, false, 'heatmap')).toBe(
       's=7&t=45&view=heat',
     )
   })
@@ -135,6 +162,7 @@ describe('serializeUrlState', () => {
         [{ cellId: 7 }, { cellId: 8 }],
         within(45),
         15,
+        90,
         false,
         'heatmap',
       ),
@@ -147,6 +175,7 @@ describe('serializeUrlState', () => {
         [{ cellId: 7 }],
         { mode: 'between', minimumMinutes: 30, maximumMinutes: 75 },
         15,
+        90,
         false,
         'heatmap',
       ),
@@ -154,7 +183,7 @@ describe('serializeUrlState', () => {
   })
 
   it('serializes non-default intervals in Boundary and Heatmap modes', () => {
-    expect(serializeUrlState([{ cellId: 7 }], within(47), 1, false, 'reach')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(47), 1, 90, false, 'reach')).toBe(
       's=7&t=47&step=1',
     )
     expect(
@@ -162,6 +191,7 @@ describe('serializeUrlState', () => {
         [{ cellId: 7 }],
         { mode: 'between', minimumMinutes: 5, maximumMinutes: 50 },
         5,
+        90,
         false,
         'heatmap',
       ),
@@ -169,7 +199,7 @@ describe('serializeUrlState', () => {
   })
 
   it('serializes true-zero fine selections', () => {
-    expect(serializeUrlState([{ cellId: 7 }], within(0), 1, false, 'reach')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(0), 1, 90, false, 'reach')).toBe(
       's=7&t=0&step=1',
     )
     expect(
@@ -177,6 +207,7 @@ describe('serializeUrlState', () => {
         [{ cellId: 7 }],
         { mode: 'between', minimumMinutes: 0, maximumMinutes: 5 },
         5,
+        90,
         false,
         'reach',
       ),
@@ -184,11 +215,27 @@ describe('serializeUrlState', () => {
   })
 
   it('serializes area-percentage visibility in Boundary and Heatmap modes', () => {
-    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, true, 'reach')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, 90, true, 'reach')).toBe(
       's=7&t=45&area=1',
     )
-    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, true, 'heatmap')).toBe(
+    expect(serializeUrlState([{ cellId: 7 }], within(45), 15, 90, true, 'heatmap')).toBe(
       's=7&t=45&area=1&view=heat',
     )
+  })
+
+  it('serializes the extended scale in Boundary and Heatmap modes', () => {
+    expect(
+      serializeUrlState([{ cellId: 7 }], within(150), 15, 150, false, 'reach'),
+    ).toBe('s=7&t=150&range=150')
+    expect(
+      serializeUrlState(
+        [{ cellId: 7 }],
+        { mode: 'between', minimumMinutes: 120, maximumMinutes: 150 },
+        5,
+        150,
+        true,
+        'heatmap',
+      ),
+    ).toBe('s=7&t=150&from=120&step=5&range=150&area=1&view=heat')
   })
 })
