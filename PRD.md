@@ -121,8 +121,8 @@ intervals:
 * 75 minutes
 * 90 minutes
 
-Advanced options allow the user to use a 5 minute interval from 5 to 90 minutes,
-or a 1 minute interval from 1 to 90 minutes (see §20).
+Advanced options allow the user to use a 5 minute or 1 minute interval from 0 to
+90 minutes (see §20).
 
 ## 9. Main Output
 
@@ -348,14 +348,15 @@ its value but does not yet add a percentage to the map result.
 
 The user can choose a 1 minute, 5 minute, or 15 minute interval for the
 travel-time selector. This changes the available increments, not the meaning or
-accuracy of the travel-time estimate. The selectable ranges are 1–90, 5–90, and
+accuracy of the travel-time estimate. The selectable ranges are 0–90, 0–90, and
 15–90 minutes respectively.
 
 Changing to a finer interval preserves valid selected bounds. Changing to a
 coarser interval clamps a bound below the new minimum, otherwise moving it to the
 nearest available value. A Between range that would collapse remains at least one
-interval wide. The slider keeps the 15-minute landmarks visible alongside the new
-1- or 5-minute left endpoint.
+interval wide. Fine-interval sliders label zero and each 15-minute landmark. The
+5-minute interval shows a tick at each unlabelled 5-minute stop; the
+1-minute interval also shows smaller ticks for the intervening minutes.
 
 At every interval, boundary motion follows the latest slider selection without
 queueing intermediate targets or overshooting it. Reduced-motion preferences show

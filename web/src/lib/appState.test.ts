@@ -231,8 +231,8 @@ describe('appReducer view controls', () => {
     const clamped = appReducer(
       {
         ...finer,
-        minutes: 1,
-        advancedOptions: { ...finer.advancedOptions, minimumMinutes: 1 },
+        minutes: 0,
+        advancedOptions: { ...finer.advancedOptions, minimumMinutes: 0 },
       },
       {
         type: 'advancedOptionsChanged',
@@ -291,6 +291,33 @@ describe('appReducer view controls', () => {
     expect(state.advancedOptions).toMatchObject({
       selectionMode: 'between',
       minimumMinutes: 15,
+    })
+  })
+
+  it('creates a fine-grained Between range from true zero', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 0,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          intervalMinutes: 5,
+          minimumMinutes: 0,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'selectionModeChanged', selectionMode: 'between' },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 5,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 0,
+      },
     })
   })
 
@@ -365,6 +392,26 @@ describe('appReducer view controls', () => {
         intervalMinutes: 1,
         selectionMode: 'between',
         minimumMinutes: 7,
+      },
+    })
+  })
+
+  it('hydrates a shared fine-grained range starting at zero', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 5,
+      view: 'reach',
+      intervalMinutes: 5,
+      selectionMode: 'between',
+      minimumMinutes: 0,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 5,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 0,
       },
     })
   })

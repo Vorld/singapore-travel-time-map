@@ -790,6 +790,28 @@ body {
   transition: background-color 200ms ease-out;
 }
 
+.time-minor-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.time-minor-tick {
+  position: absolute;
+  top: calc(50% + 0.1875rem);
+  left: calc(14px + var(--t) * (100% - 28px));
+  width: 1px;
+  height: 2px;
+  background: var(--text-soft);
+  opacity: 0.4;
+  transform: translateX(-50%);
+}
+
+.time-minor-tick.is-five-minute {
+  height: 4px;
+  opacity: 0.6;
+}
+
 .time-tick {
   position: absolute;
   top: 50%;

@@ -35,6 +35,7 @@ function parseMinutes(
   raw: string | null,
   intervalMinutes: TravelTimeIntervalMinutes,
 ): number {
+  if (raw === null || raw.trim() === '') return DEFAULT_MAXIMUM_MINUTES
   const minutes = Number(raw)
   return isSelectableMinutes(minutes, intervalMinutes)
     ? minutes
@@ -69,7 +70,11 @@ export function parseUrlState(search: string): ParsedUrlState | null {
   if (cellIds.length === 0 && !point) return null
   const intervalMinutes = parseInterval(params.get('step'))
   const minutes = parseMinutes(params.get('t'), intervalMinutes)
-  const rawMinimumMinutes = params.has('from') ? Number(params.get('from')) : Number.NaN
+  const rawMinimum = params.get('from')
+  const rawMinimumMinutes =
+    rawMinimum === null || rawMinimum.trim() === ''
+      ? Number.NaN
+      : Number(rawMinimum)
   const hasValidRange =
     isSelectableMinutes(rawMinimumMinutes, intervalMinutes) &&
     rawMinimumMinutes < minutes

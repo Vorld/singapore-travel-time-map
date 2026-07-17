@@ -41,7 +41,7 @@ describe('TimeSlider', () => {
   })
 
   it('keeps the ordinary travel-time slider unchanged', () => {
-    render(
+    const { container } = render(
       <TimeSlider
         minutes={45}
         onChange={vi.fn()}
@@ -64,6 +64,8 @@ describe('TimeSlider', () => {
     const dormantMinimum = document.querySelector<HTMLInputElement>('#time-range-minimum')
     expect(dormantMinimum?.disabled).toBe(true)
     expect(dormantMinimum?.getAttribute('aria-hidden')).toBe('true')
+    expect(container.querySelectorAll('.time-tick')).toHaveLength(6)
+    expect(container.querySelector('.time-minor-ticks')).toBeNull()
   })
 
   it('coordinates and reverses the Between-mode presentation transition', () => {
@@ -167,7 +169,7 @@ describe('TimeSlider', () => {
     expect(onChange).toHaveBeenCalledWith(75)
   })
 
-  it('uses interval-specific ranges while retaining the 15-minute anchor', () => {
+  it('uses true-zero fine ranges with restrained interval subdivisions', () => {
     const commonProps = {
       onChange: vi.fn(),
       selectionMode: 'within' as const,
@@ -182,22 +184,34 @@ describe('TimeSlider', () => {
     )
 
     const oneMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
-    expect(oneMinuteSlider.getAttribute('min')).toBe('1')
+    expect(oneMinuteSlider.getAttribute('min')).toBe('0')
     expect(oneMinuteSlider.getAttribute('max')).toBe('90')
     expect(oneMinuteSlider.getAttribute('step')).toBe('1')
     expect(oneMinuteSlider.getAttribute('aria-valuetext')).toBe('within 47 minutes')
     expect(
       Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
-    ).toEqual(['1', '15', '30', '45', '60', '75', '90'])
+    ).toEqual(['0', '15', '30', '45', '60', '75', '90'])
+    expect(container.querySelector('.time-minor-ticks')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    )
+    expect(container.querySelectorAll('.time-tick')).toHaveLength(7)
+    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(84)
+    expect(container.querySelectorAll('.time-minor-tick.is-five-minute')).toHaveLength(
+      12,
+    )
 
     rerender(<TimeSlider {...commonProps} minutes={50} intervalMinutes={5} />)
 
     const fiveMinuteSlider = screen.getByRole('slider', { name: 'Travel time' })
-    expect(fiveMinuteSlider.getAttribute('min')).toBe('5')
+    expect(fiveMinuteSlider.getAttribute('min')).toBe('0')
     expect(fiveMinuteSlider.getAttribute('step')).toBe('5')
     expect(
       Array.from(container.querySelectorAll('.time-labels span'), (label) => label.textContent),
-    ).toEqual(['5', '15', '30', '45', '60', '75', '90'])
+    ).toEqual(['0', '15', '30', '45', '60', '75', '90'])
+    expect(container.querySelectorAll('.time-minor-tick')).toHaveLength(12)
+    expect(container.querySelectorAll('.time-minor-tick.is-five-minute')).toHaveLength(
+      12,
+    )
   })
 
   it('applies a fine interval to both Between handles', () => {
@@ -218,7 +232,7 @@ describe('TimeSlider', () => {
     const minimum = screen.getByRole('slider', { name: 'Minimum travel time' })
     const maximum = screen.getByRole('slider', { name: 'Maximum travel time' })
     expect(screen.getByText('7–47 min')).toBeTruthy()
-    expect(minimum.getAttribute('min')).toBe('1')
+    expect(minimum.getAttribute('min')).toBe('0')
     expect(minimum.getAttribute('step')).toBe('1')
     expect(minimum.getAttribute('aria-valuemax')).toBe('46')
     expect(maximum.getAttribute('aria-valuemin')).toBe('8')

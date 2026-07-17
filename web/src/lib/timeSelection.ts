@@ -25,7 +25,7 @@ export function isTravelTimeIntervalMinutes(
 export function minimumMinutesForInterval(
   intervalMinutes: TravelTimeIntervalMinutes,
 ): number {
-  return intervalMinutes
+  return intervalMinutes === DEFAULT_INTERVAL_MINUTES ? DEFAULT_MINIMUM_MINUTES : 0
 }
 
 export function isSelectableMinutes(

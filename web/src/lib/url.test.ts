@@ -31,21 +31,23 @@ describe('parseUrlState', () => {
     })
   })
 
-  it('falls back to the default time for invalid minutes', () => {
+  it('falls back to the default time for missing, empty, or invalid minutes', () => {
     expect(parseUrlState('?s=9&t=22')?.minutes).toBe(45)
+    expect(parseUrlState('?s=9&step=1')?.minutes).toBe(45)
+    expect(parseUrlState('?s=9&t=&step=5')?.minutes).toBe(45)
   })
 
-  it('parses fine-grained intervals and their interval-specific minimums', () => {
+  it('parses fine-grained intervals with true-zero minimums', () => {
     expect(parseUrlState('?s=9&t=47&step=1')).toMatchObject({
       minutes: 47,
       intervalMinutes: 1,
-      minimumMinutes: 1,
+      minimumMinutes: 0,
       selectionMode: 'within',
     })
-    expect(parseUrlState('?s=9&t=5&step=5')).toMatchObject({
-      minutes: 5,
+    expect(parseUrlState('?s=9&t=0&step=5')).toMatchObject({
+      minutes: 0,
       intervalMinutes: 5,
-      minimumMinutes: 5,
+      minimumMinutes: 0,
     })
   })
 
@@ -57,7 +59,7 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?s=9&t=47&from=7&step=5')).toMatchObject({
       minutes: 45,
       selectionMode: 'within',
-      minimumMinutes: 5,
+      minimumMinutes: 0,
     })
   })
 
@@ -74,6 +76,15 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?s=9&t=30&from=22')).toMatchObject({
       selectionMode: 'within',
       minimumMinutes: 15,
+    })
+    expect(parseUrlState('?s=9&t=5&from=0&step=5')).toMatchObject({
+      minutes: 5,
+      selectionMode: 'between',
+      minimumMinutes: 0,
+    })
+    expect(parseUrlState('?s=9&t=5&from=&step=5')).toMatchObject({
+      selectionMode: 'within',
+      minimumMinutes: 0,
     })
   })
 
@@ -134,5 +145,19 @@ describe('serializeUrlState', () => {
         'heatmap',
       ),
     ).toBe('s=7&t=50&from=5&step=5&view=heat')
+  })
+
+  it('serializes true-zero fine selections', () => {
+    expect(serializeUrlState([{ cellId: 7 }], within(0), 1, 'reach')).toBe(
+      's=7&t=0&step=1',
+    )
+    expect(
+      serializeUrlState(
+        [{ cellId: 7 }],
+        { mode: 'between', minimumMinutes: 0, maximumMinutes: 5 },
+        5,
+        'reach',
+      ),
+    ).toBe('s=7&t=5&from=0&step=5')
   })
 })

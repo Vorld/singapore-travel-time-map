@@ -215,8 +215,14 @@ describe('App selection', () => {
     expect(previewMapProps.areaColor).toBe(initialMapProps.areaColor)
 
     const fineSlider = screen.getByRole('slider', { name: 'Travel time' })
-    expect(fineSlider.getAttribute('min')).toBe('1')
+    expect(fineSlider.getAttribute('min')).toBe('0')
     expect(fineSlider.getAttribute('step')).toBe('1')
+    fireEvent.change(fineSlider, { target: { value: '0' } })
+
+    expect(screen.getByText('0 min')).toBeTruthy()
+    expect(fineSlider.getAttribute('aria-valuetext')).toBe('within 0 minutes')
+    await waitFor(() => expect(window.location.search).toBe('?s=0&t=0&step=1'))
+
     fireEvent.change(fineSlider, { target: { value: '47' } })
 
     expect(screen.getByText('47 min')).toBeTruthy()

@@ -31,6 +31,13 @@ const RAMP = `linear-gradient(90deg in oklab, ${rampGradientStops()})`
 const FIRST = TIME_STOPS[0].minutes
 const LAST = TIME_STOPS[TIME_STOPS.length - 1].minutes
 const VALUE_SWAP_DURATION_MS = 240
+const ONE_MINUTE_TICKS = Array.from(
+  { length: MAXIMUM_MINUTES - 1 },
+  (_, index) => index + 1,
+).filter((minutes) => minutes % FIRST !== 0)
+const FIVE_MINUTE_TICKS = ONE_MINUTE_TICKS.filter(
+  (minutes) => minutes % 5 === 0,
+)
 
 type MotionDirection = 'forward' | 'reverse'
 
@@ -169,7 +176,13 @@ export function TimeSlider({
   const boundaryLabels =
     intervalMinutes === FIRST
       ? TIME_STOPS.map((stop) => stop.minutes)
-      : [intervalMinutes, ...TIME_STOPS.map((stop) => stop.minutes)]
+      : [0, ...TIME_STOPS.map((stop) => stop.minutes)]
+  const minorTickMinutes =
+    intervalMinutes === 1
+      ? ONE_MINUTE_TICKS
+      : intervalMinutes === 5
+        ? FIVE_MINUTE_TICKS
+        : []
   const labelMinutes = heatmap
     ? TIME_STOPS.map((stop) => stop.minutes)
     : boundaryLabels
@@ -241,6 +254,21 @@ export function TimeSlider({
         >
           <div className="time-track-line" />
           <div className="time-track-fill" />
+          {minorTickMinutes.length > 0 && (
+            <div className="time-minor-ticks" aria-hidden="true">
+              {minorTickMinutes.map((tickMinutes) => (
+                <span
+                  key={tickMinutes}
+                  className={`time-minor-tick${
+                    tickMinutes % 5 === 0 ? ' is-five-minute' : ''
+                  }`}
+                  style={
+                    { '--t': progressForMinutes(tickMinutes) } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          )}
           {boundaryLabels.map((labelMinutes) => (
             <div
               key={labelMinutes}

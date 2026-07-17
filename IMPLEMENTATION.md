@@ -297,8 +297,9 @@ interface AppState {
 advanced-option transitions to `advancedOptions.ts`. It also enforces the cross-state
 range and interval invariants because the interval and lower bound are nested while
 `minutes` remains the primary upper bound. `timeSelection.ts` owns the framework-free
-1–90, 5–90, and 15–90 minute grids, nearest-step normalization, Between constraints,
-and the canonical selection mask used by geometry (and, later, area percentage). Dataset
+0–90 one-minute and five-minute grids, the 15–90 fifteen-minute grid, nearest-step
+normalization, Between constraints, and the canonical selection mask used by geometry
+(and, later, area percentage). Dataset
 metadata and URL-hydration progress are local to `useAppBootstrap`;
 `useAnimatedTravelTimeSelection` continuously follows the latest whole-minute bounds
 without restarting on every slider event, while `useTravelGeometry` derives map
@@ -329,10 +330,11 @@ an existing link cannot overwrite it with empty state.
    target can change during a drag; exact no-result feedback uses the same predicate
    without constructing a second contour.
 6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
-   markers. The slider uses actual minute values on the selected interval grid and
-   derives intermediate colours from the heatmap ramp. Slider changes recompute from
-   memory; selecting or replacing a start is the only action that fetches another
-   origin file.
+   markers. The slider uses actual minute values on the selected interval grid,
+   including true zero on the one- and five-minute grids, and derives intermediate
+   colours from the heatmap ramp. Fine grids retain labelled 15-minute landmarks and
+   add unlabelled interval ticks. Slider changes recompute from memory; selecting or
+   replacing a start is the only action that fetches another origin file.
 7. `useUrlSync` serializes successful state changes. `StatusNotices` renders loading,
    placement, no-overlap, and error feedback.
 

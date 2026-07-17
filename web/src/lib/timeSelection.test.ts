@@ -11,16 +11,22 @@ import {
 } from './timeSelection'
 
 describe('travel-time interval grids', () => {
-  it('uses the interval itself as the lower endpoint', () => {
+  it('uses true zero for fine intervals and 15 for the default interval', () => {
+    expect(isSelectableMinutes(0, 1)).toBe(true)
+    expect(isSelectableMinutes(0, 5)).toBe(true)
+    expect(isSelectableMinutes(0, 15)).toBe(false)
     expect(isSelectableMinutes(1, 1)).toBe(true)
     expect(isSelectableMinutes(5, 5)).toBe(true)
     expect(isSelectableMinutes(15, 15)).toBe(true)
+    expect(isSelectableMinutes(-1, 1)).toBe(false)
     expect(isSelectableMinutes(4, 5)).toBe(false)
     expect(isSelectableMinutes(14, 15)).toBe(false)
     expect(isSelectableMinutes(91, 1)).toBe(false)
   })
 
   it('snaps to the nearest valid value and clamps at each endpoint', () => {
+    expect(snapMinutesToInterval(0, 1)).toBe(0)
+    expect(snapMinutesToInterval(1, 5)).toBe(0)
     expect(snapMinutesToInterval(1, 15)).toBe(15)
     expect(snapMinutesToInterval(22, 15)).toBe(15)
     expect(snapMinutesToInterval(23, 15)).toBe(30)
@@ -42,6 +48,18 @@ describe('travel-time interval grids', () => {
         5,
       ),
     ).toEqual({ minimumMinutes: 5, maximumMinutes: 10 })
+    expect(
+      selectionBoundsForInterval(
+        { mode: 'between', minimumMinutes: 0, maximumMinutes: 1 },
+        5,
+      ),
+    ).toEqual({ minimumMinutes: 0, maximumMinutes: 5 })
+    expect(
+      selectionBoundsForInterval(
+        { mode: 'between', minimumMinutes: 0, maximumMinutes: 5 },
+        15,
+      ),
+    ).toEqual({ minimumMinutes: 15, maximumMinutes: 30 })
     expect(
       selectionBoundsForInterval(
         { mode: 'between', minimumMinutes: 88, maximumMinutes: 89 },
@@ -71,9 +89,13 @@ describe('Between-mode bounds', () => {
   })
 
   it('uses the active interval and keeps an upper bound that has room below it', () => {
-    expect(boundsForBetweenMode(1, 1, 1)).toEqual({
-      minimumMinutes: 1,
-      maximumMinutes: 2,
+    expect(boundsForBetweenMode(0, 0, 1)).toEqual({
+      minimumMinutes: 0,
+      maximumMinutes: 1,
+    })
+    expect(boundsForBetweenMode(0, 0, 5)).toEqual({
+      minimumMinutes: 0,
+      maximumMinutes: 5,
     })
     expect(boundsForBetweenMode(15, 15, 1)).toEqual({
       minimumMinutes: 14,
@@ -117,6 +139,29 @@ describe('travelTimeSelectionMask', () => {
     })
 
     expect(Array.from(mask!)).toEqual([0, 1, 1, 0, 0])
+  })
+
+  it('includes exact zero only for a Within-zero selection', () => {
+    const zeroField = [new Uint8Array([0, 1, 5])]
+
+    expect(
+      Array.from(
+        travelTimeSelectionMask(zeroField, {
+          mode: 'within',
+          minimumMinutes: 0,
+          maximumMinutes: 0,
+        })!,
+      ),
+    ).toEqual([1, 0, 0])
+    expect(
+      Array.from(
+        travelTimeSelectionMask(zeroField, {
+          mode: 'between',
+          minimumMinutes: 0,
+          maximumMinutes: 5,
+        })!,
+      ),
+    ).toEqual([0, 1, 1])
   })
 
   it('reports whether the exact selection has any matching destination', () => {
