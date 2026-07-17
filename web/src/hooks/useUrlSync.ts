@@ -11,13 +11,20 @@ export function useUrlSync(
   starts: readonly Start[],
   selection: TravelTimeSelection,
   intervalMinutes: TravelTimeIntervalMinutes,
+  showAreaPercentage: boolean,
   view: UrlView,
 ) {
   useEffect(() => {
     if (!hydrated) return
-    const query = serializeUrlState(starts, selection, intervalMinutes, view)
+    const query = serializeUrlState(
+      starts,
+      selection,
+      intervalMinutes,
+      showAreaPercentage,
+      view,
+    )
     const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (next !== current) window.history.replaceState(null, '', next)
-  }, [hydrated, intervalMinutes, selection, starts, view])
+  }, [hydrated, intervalMinutes, selection, showAreaPercentage, starts, view])
 }

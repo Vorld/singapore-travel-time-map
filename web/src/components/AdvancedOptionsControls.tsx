@@ -78,7 +78,7 @@ export function AdvancedOptionsControls({
         <div className="advanced-options-switch-row">
           <div>
             <h3 id={`${idPrefix}-area-title`}>Area percentage</h3>
-            <p className="advanced-options-description">Show how much of Singapore is reachable.</p>
+            <p className="advanced-options-description">Show how much of Singapore is shaded.</p>
           </div>
           <label className="advanced-options-switch">
             <span className="sr-only">Show area percentage</span>
@@ -96,10 +96,6 @@ export function AdvancedOptionsControls({
             />
             <span className="advanced-options-switch-track" aria-hidden="true" />
           </label>
-        </div>
-        <div className="advanced-options-placeholder" aria-live="polite">
-          <span>Reachable area</span>
-          <output aria-label="Reachable area percentage unavailable">—</output>
         </div>
       </section>
     </div>

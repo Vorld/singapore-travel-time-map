@@ -299,7 +299,7 @@ range and interval invariants because the interval and lower bound are nested wh
 `minutes` remains the primary upper bound. `timeSelection.ts` owns the framework-free
 0–90 one-minute and five-minute grids, the 15–90 fifteen-minute grid, nearest-step
 normalization, Between constraints, and the canonical selection mask used by geometry
-(and, later, area percentage). Dataset
+and the matching-cell count used by area percentage. Dataset
 metadata and URL-hydration progress are local to `useAppBootstrap`;
 `useAnimatedTravelTimeSelection` continuously follows the latest whole-minute bounds
 without restarting on every slider event, while `useTravelGeometry` derives map
@@ -307,7 +307,8 @@ geometry from those animated bounds rather than storing geometry in app state.
 
 `url.ts` serializes the canonical share link as `?s=<cellId,...>&t=<minutes>`. Between
 mode adds `&from=<lowerMinutes>`; non-default intervals add `&step=1` or `&step=5`;
-Heatmap mode adds `&view=heat`. Bounds must be on the declared interval's grid. A valid
+area-percentage visibility adds `&area=1`; Heatmap mode adds `&view=heat`. Bounds must
+be on the declared interval's grid. A valid
 `from` below `t` restores Between mode, while missing or invalid `from` keeps the
 backward-compatible Within default. Missing or invalid `step` keeps the legacy
 15-minute grid. The parser still accepts the older `lat`/`lng` and `starts` inputs.
@@ -327,14 +328,17 @@ an existing link cannot overwrite it with empty state.
    every field to satisfy `lower < time <= upper`. It separately combines fields by
    maximum for the unchanged Heatmap calculation and builds bands through `heatmap.ts`.
    Boundary thresholds pass through one non-overshooting animation follower whose
-   target can change during a drag; exact no-result feedback uses the same predicate
+   target can change during a drag. The same canonical mask pass returns its matched
+   cell count, which `useTravelGeometry` divides by the metadata's valid-cell count for
+   the optional area percentage; exact no-result feedback uses the same predicate
    without constructing a second contour.
 6. `MapView` translates that geometry into MapLibre sources, layers, and shape-coded
    markers. The slider uses actual minute values on the selected interval grid,
    including true zero on the one- and five-minute grids, and derives intermediate
    colours from the heatmap ramp. Fine grids retain labelled 15-minute landmarks and
-   add unlabelled interval ticks. Slider changes recompute from memory; selecting or
-   replacing a start is the only action that fetches another origin file.
+   add unlabelled interval ticks. When enabled in Boundary Mode, a secondary pill before
+   the time value shows the area percentage. Slider changes recompute from memory;
+   selecting or replacing a start is the only action that fetches another origin file.
 7. `useUrlSync` serializes successful state changes. `StatusNotices` renders loading,
    placement, no-overlap, and error feedback.
 

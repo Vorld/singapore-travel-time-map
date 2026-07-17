@@ -21,6 +21,7 @@ export interface ParsedUrlState {
   intervalMinutes: TravelTimeIntervalMinutes
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
+  showAreaPercentage: boolean
   view: UrlView
 }
 
@@ -87,6 +88,7 @@ export function parseUrlState(search: string): ParsedUrlState | null {
     minimumMinutes: hasValidRange
       ? rawMinimumMinutes
       : minimumMinutesForInterval(intervalMinutes),
+    showAreaPercentage: params.get('area') === '1',
     view: parseView(params.get('view')),
   }
 }
@@ -95,6 +97,7 @@ export function serializeUrlState(
   starts: readonly { cellId: number }[],
   selection: TravelTimeSelection,
   intervalMinutes: TravelTimeIntervalMinutes,
+  showAreaPercentage: boolean,
   view: UrlView,
 ): string {
   if (starts.length === 0) return ''
@@ -119,6 +122,7 @@ export function serializeUrlState(
   if (intervalMinutes !== DEFAULT_INTERVAL_MINUTES) {
     params.set('step', String(intervalMinutes))
   }
+  if (showAreaPercentage) params.set('area', '1')
   if (view === 'heatmap') params.set('view', 'heat')
   return params.toString()
 }

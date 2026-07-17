@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { cellIdAt, centroid, isValidCell, snapToValidCell, type GridDef } from './grid'
+import {
+  cellIdAt,
+  centroid,
+  countValidCells,
+  isValidCell,
+  snapToValidCell,
+  type GridDef,
+} from './grid'
 
 const g: GridDef = {
   minLat: 1.2,
@@ -40,6 +47,10 @@ describe('bitmap', () => {
     expect(isValidCell(bitmap, 617)).toBe(true)
     expect(isValidCell(bitmap, 1)).toBe(false)
     expect(isValidCell(bitmap, 616)).toBe(false)
+  })
+
+  it('counts only cells inside the declared grid, not bitmap padding', () => {
+    expect(countValidCells(new Uint8Array([0b1010_0000, 0xff]), 5)).toBe(2)
   })
 })
 

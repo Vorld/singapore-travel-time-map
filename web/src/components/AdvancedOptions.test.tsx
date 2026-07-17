@@ -329,6 +329,10 @@ describe('AdvancedOptions', () => {
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Show area percentage' }).checked).toBe(
       false,
     )
+    expect(screen.getByText('Show how much of Singapore is shaded.')).toBeTruthy()
+    expect(
+      screen.queryByLabelText('Reachable area percentage unavailable'),
+    ).toBeNull()
 
     fireEvent.click(screen.getByRole('radio', { name: '5 min' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Between' }))

@@ -19,6 +19,7 @@ describe('TimeSlider', () => {
         intervalMinutes={1}
         selectionMode="within"
         minimumMinutes={15}
+        areaPercentage={50}
         onMinimumChange={vi.fn()}
         heatmap
         startsCount={2}
@@ -32,6 +33,7 @@ describe('TimeSlider', () => {
     expect(onToggleHeatmap).toHaveBeenCalledOnce()
 
     expect(screen.getByText('Longest travel time')).toBeTruthy()
+    expect(screen.queryByText('50%')).toBeNull()
     expect(screen.getByText('90+')).toBeTruthy()
     expect(
       screen.getByRole('img', {
@@ -48,6 +50,7 @@ describe('TimeSlider', () => {
         intervalMinutes={15}
         selectionMode="within"
         minimumMinutes={15}
+        areaPercentage={null}
         onMinimumChange={vi.fn()}
         heatmap={false}
         startsCount={2}
@@ -72,6 +75,7 @@ describe('TimeSlider', () => {
     const commonProps = {
       onChange: vi.fn(),
       intervalMinutes: 15 as const,
+      areaPercentage: null,
       onMinimumChange: vi.fn(),
       heatmap: false,
       startsCount: 1,
@@ -141,6 +145,7 @@ describe('TimeSlider', () => {
         intervalMinutes={15}
         selectionMode="between"
         minimumMinutes={30}
+        areaPercentage={null}
         onMinimumChange={onMinimumChange}
         heatmap={false}
         startsCount={1}
@@ -174,6 +179,7 @@ describe('TimeSlider', () => {
       onChange: vi.fn(),
       selectionMode: 'within' as const,
       minimumMinutes: 15,
+      areaPercentage: null,
       onMinimumChange: vi.fn(),
       heatmap: false,
       startsCount: 1,
@@ -222,6 +228,7 @@ describe('TimeSlider', () => {
         intervalMinutes={1}
         selectionMode="between"
         minimumMinutes={7}
+        areaPercentage={null}
         onMinimumChange={vi.fn()}
         heatmap={false}
         startsCount={1}
@@ -245,6 +252,7 @@ describe('TimeSlider', () => {
       intervalMinutes: 1 as const,
       selectionMode: 'within' as const,
       minimumMinutes: 15,
+      areaPercentage: null,
       onMinimumChange: vi.fn(),
       heatmap: false,
       startsCount: 1,
@@ -268,5 +276,42 @@ describe('TimeSlider', () => {
 
     expect(container.querySelector('.time-value-copy.is-leaving')).toBeNull()
     expect(container.querySelector('.time-value-copy')?.textContent).toBe('47 min')
+  })
+
+  it('shows a quiet area pill before the fixed time pill', () => {
+    const commonProps = {
+      minutes: 45,
+      onChange: vi.fn(),
+      intervalMinutes: 15 as const,
+      selectionMode: 'within' as const,
+      minimumMinutes: 15,
+      onMinimumChange: vi.fn(),
+      heatmap: false,
+      startsCount: 1,
+      onToggleHeatmap: vi.fn(),
+    }
+    const { container, rerender } = render(
+      <TimeSlider {...commonProps} areaPercentage={11.229} />,
+    )
+
+    const values = container.querySelector('.time-values')
+    expect(values?.children[0].classList.contains('time-area-value')).toBe(true)
+    expect(values?.children[0].textContent).toBe('11.2%')
+    expect(values?.children[1].classList.contains('time-value')).toBe(true)
+    expect(
+      screen
+        .getByLabelText('Estimated shaded area: 11.2 percent of Singapore')
+        .getAttribute('aria-live'),
+    ).toBe('off')
+
+    rerender(<TimeSlider {...commonProps} areaPercentage={0.034} />)
+    expect(screen.getByText('<0.1%')).toBeTruthy()
+
+    rerender(<TimeSlider {...commonProps} areaPercentage={0} />)
+    expect(screen.getByText('0%')).toBeTruthy()
+
+    rerender(<TimeSlider {...commonProps} areaPercentage={null} />)
+    expect(container.querySelector('.time-area-value')).toBeNull()
+    expect(container.querySelector('.time-value')).toBeTruthy()
   })
 })

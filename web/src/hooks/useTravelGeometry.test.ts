@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Meta } from '../lib/data'
 import type { Start } from '../lib/starts'
 
-const { heatmapBandsMock, reachableAreaMock, selectionAreaMock } = vi.hoisted(() => ({
+const { heatmapBandsMock, reachableAreaMock, selectionAreaResultMock } = vi.hoisted(() => ({
   heatmapBandsMock: vi.fn((_grid: unknown, travelTimes: Uint8Array) => ({
     type: 'FeatureCollection' as const,
     features: [],
@@ -17,10 +17,14 @@ const { heatmapBandsMock, reachableAreaMock, selectionAreaMock } = vi.hoisted(()
       travelTimes,
     }),
   ),
-  selectionAreaMock: vi.fn(
-    (_grid: unknown, fields: readonly Uint8Array[], selection: unknown) => ({
-      fields,
-      selection,
+  selectionAreaResultMock: vi.fn(
+    (
+      _grid: unknown,
+      fields: readonly Uint8Array[],
+      selection: { maximumMinutes: number },
+    ) => ({
+      boundary: { fields, selection },
+      matchingCellCount: Math.min(4, Math.floor(selection.maximumMinutes / 15)),
     }),
   ),
 }))
@@ -29,7 +33,7 @@ vi.mock('../lib/contour', () => ({ reachableArea: reachableAreaMock }))
 vi.mock('../lib/heatmap', () => ({ heatmapBands: heatmapBandsMock }))
 vi.mock('../lib/timeSelection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/timeSelection')>()),
-  travelTimeSelectionArea: selectionAreaMock,
+  travelTimeSelectionAreaResult: selectionAreaResultMock,
 }))
 
 import { useTravelGeometry } from './useTravelGeometry'
@@ -85,6 +89,7 @@ it('animates a newly loaded field from zero to the selected minutes', () => {
   expect(result.current.boundary).toMatchObject({
     selection: { mode: 'within', maximumMinutes: 0 },
   })
+  expect(result.current.areaPercentage).toBe(0)
   expect(nextFrame).toBeTypeOf('function')
 
   act(() => nextFrame?.(500))
@@ -92,6 +97,7 @@ it('animates a newly loaded field from zero to the selected minutes', () => {
   expect(result.current.boundary).toMatchObject({
     selection: { mode: 'within', maximumMinutes: 60 },
   })
+  expect(result.current.areaPercentage).toBe(100)
 })
 
 it('builds a multi-start heatmap and frontier from the slowest travel times', () => {
@@ -121,8 +127,25 @@ it('builds a multi-start heatmap and frontier from the slowest travel times', ()
   expect(result.current.frontier).toMatchObject({ threshold: 254 })
 
   expect(result.current.selectionHasMatches).toBe(true)
-  expect(selectionAreaMock.mock.calls.at(-1)?.[1]).toEqual([
+  expect(selectionAreaResultMock.mock.calls.at(-1)?.[1]).toEqual([
     START.travelTimes,
     secondStart.travelTimes,
   ])
+  expect(result.current.areaPercentage).toBe(100)
+})
+
+it('returns no boundary percentage before a start is available', () => {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+
+  const { result } = renderHook(() =>
+    useTravelGeometry(
+      META,
+      [],
+      { mode: 'within', minimumMinutes: 15, maximumMinutes: 45 },
+      'reach',
+    ),
+  )
+
+  expect(result.current.boundary).toBeNull()
+  expect(result.current.areaPercentage).toBeNull()
 })

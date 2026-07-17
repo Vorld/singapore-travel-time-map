@@ -33,6 +33,7 @@ export function useAppBootstrap(dispatch: Dispatch<AppAction>) {
           intervalMinutes: initial.intervalMinutes,
           selectionMode: initial.selectionMode,
           minimumMinutes: initial.minimumMinutes,
+          showAreaPercentage: initial.showAreaPercentage,
         })
         try {
           const starts =

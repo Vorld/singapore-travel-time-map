@@ -38,6 +38,7 @@ export type AppAction =
       intervalMinutes: TravelTimeIntervalMinutes
       selectionMode: TravelTimeSelectionMode
       minimumMinutes: number
+      showAreaPercentage: boolean
     }
   | { type: 'bootstrapSucceeded'; starts: Start[] }
   | { type: 'startLoadStarted'; index: number }
@@ -131,6 +132,7 @@ function beginBootstrap(
       intervalMinutes: action.intervalMinutes,
       selectionMode: action.selectionMode,
       minimumMinutes: bounds.minimumMinutes,
+      showAreaPercentage: action.showAreaPercentage,
     },
   }
 }

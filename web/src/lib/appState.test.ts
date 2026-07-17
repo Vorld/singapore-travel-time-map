@@ -31,6 +31,7 @@ describe('appReducer bootstrap', () => {
         intervalMinutes: 15,
         selectionMode: 'within',
         minimumMinutes: 15,
+        showAreaPercentage: true,
       },
     )
 
@@ -39,6 +40,7 @@ describe('appReducer bootstrap', () => {
       view: 'heatmap',
       status: 'loading',
       error: '',
+      advancedOptions: { showAreaPercentage: true },
     })
   })
 
@@ -367,6 +369,7 @@ describe('appReducer view controls', () => {
       intervalMinutes: 15,
       selectionMode: 'between',
       minimumMinutes: 30,
+      showAreaPercentage: false,
     })
 
     expect(state).toMatchObject({
@@ -383,6 +386,7 @@ describe('appReducer view controls', () => {
       intervalMinutes: 1,
       selectionMode: 'between',
       minimumMinutes: 7,
+      showAreaPercentage: false,
     })
 
     expect(state).toMatchObject({
@@ -404,6 +408,7 @@ describe('appReducer view controls', () => {
       intervalMinutes: 5,
       selectionMode: 'between',
       minimumMinutes: 0,
+      showAreaPercentage: true,
     })
 
     expect(state).toMatchObject({
@@ -412,6 +417,7 @@ describe('appReducer view controls', () => {
         intervalMinutes: 5,
         selectionMode: 'between',
         minimumMinutes: 0,
+        showAreaPercentage: true,
       },
     })
   })

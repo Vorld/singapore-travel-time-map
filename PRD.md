@@ -327,7 +327,7 @@ Adding people should feel as simple as setting the first location. A shared
 link preserves all starting points and the selected time. The single-start
 experience remains the default and must stay as simple as before.
 
-## 20. Advanced Options (Partially Shipped)
+## 20. Advanced Options (Shipped)
 
 Advanced options let users refine the existing travel-time question without
 turning the product into a journey planner. They are optional and secondary to
@@ -340,9 +340,8 @@ The defaults are:
 * Destinations within the selected travel time
 * Reachable-area percentage hidden
 
-Slider interval (§20.1) and travel-time selection (§20.2) are shipped.
-Reachable-area percentage (§20.3) currently exposes a preview control that remembers
-its value but does not yet add a percentage to the map result.
+Slider interval (§20.1), travel-time selection (§20.2), and reachable-area
+percentage (§20.3) are shipped.
 
 ### 20.1 Slider Interval (Shipped)
 
@@ -384,12 +383,19 @@ both single- and multi-start maps. A shared Between result stores the lower boun
 as `from=<minutes>`; the existing `t` parameter remains the upper bound. Shared
 links store non-default intervals as `step=1` or `step=5`.
 
-### 20.3 Reachable-Area Percentage (Preview)
+### 20.3 Reachable-Area Percentage (Shipped)
 
 The user can optionally show an estimated percentage of Singapore that matches
-the current boundary result. The value should update when the starting points,
-travel-time selection, or selection mode changes. If a valid result is not
-available, the product must not show a stale or guessed percentage.
+the current boundary result. It is estimated as the matching equal-sized grid
+cells divided by all valid mapped cells. With multiple starts, it describes the
+shared result where every start satisfies the selection.
+
+The percentage appears in a secondary pill immediately before the travel-time
+pill and follows the animated boundary. It uses at most one decimal place, shows
+`<0.1%` for a smaller non-zero result, and shows `0%` for a valid empty result.
+It updates when the starting points, travel-time bounds, or selection mode changes.
+Without metadata or a loaded start, the product must not show a stale or guessed
+percentage. Shared links store the enabled setting as `area=1`.
 
 ### 20.4 Relationship to the Core Experience
 
@@ -399,8 +405,9 @@ selections so they are still present when the user returns to Boundary Mode.
 
 While Heatmap Mode is active, the advanced controls are disabled and explain that
 they apply to Boundary Mode. Heatmap geometry, colours, legend, and frontier do not
-change in response to interval or Between state. Shared Heatmap links may still
-carry `from` and `step` so the selection is restored on return to Boundary Mode.
+change in response to interval, Between, or area-percentage state. Shared Heatmap
+links may still carry `from`, `step`, and `area` so the selection is restored on
+return to Boundary Mode.
 
 Any advanced option that affects the displayed result must be preserved in a
 shared link. Advanced options must remain visually secondary to the map and the

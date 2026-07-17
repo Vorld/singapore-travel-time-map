@@ -19,6 +19,7 @@ interface Props {
   intervalMinutes: TravelTimeIntervalMinutes
   selectionMode: TravelTimeSelectionMode
   minimumMinutes: number
+  areaPercentage: number | null
   onMinimumChange: (minutes: number) => void
   /** True while the heatmap view is active: the slider becomes a static legend. */
   heatmap: boolean
@@ -38,6 +39,29 @@ const ONE_MINUTE_TICKS = Array.from(
 const FIVE_MINUTE_TICKS = ONE_MINUTE_TICKS.filter(
   (minutes) => minutes % 5 === 0,
 )
+const AREA_PERCENTAGE_FORMAT = new Intl.NumberFormat('en-SG', {
+  maximumFractionDigits: 1,
+})
+
+function normalizedAreaPercentage(percentage: number): number {
+  return Math.min(100, Math.max(0, percentage))
+}
+
+function formatAreaPercentage(percentage: number): string {
+  const normalized = normalizedAreaPercentage(percentage)
+  return normalized > 0 && normalized < 0.1
+    ? '<0.1%'
+    : `${AREA_PERCENTAGE_FORMAT.format(normalized)}%`
+}
+
+function areaPercentageLabel(percentage: number): string {
+  const normalized = normalizedAreaPercentage(percentage)
+  const value =
+    normalized > 0 && normalized < 0.1
+      ? 'less than 0.1 percent'
+      : `${AREA_PERCENTAGE_FORMAT.format(normalized)} percent`
+  return `Estimated shaded area: ${value} of Singapore`
+}
 
 type MotionDirection = 'forward' | 'reverse'
 
@@ -160,6 +184,7 @@ export function TimeSlider({
   intervalMinutes,
   selectionMode,
   minimumMinutes,
+  areaPercentage,
   onMinimumChange,
   heatmap,
   startsCount,
@@ -223,13 +248,28 @@ export function TimeSlider({
           <span className="time-slider-heading">{title}</span>
         </div>
         {!heatmap && (
-          <AnimatedTimeValue
-            htmlFor={isBetween ? 'time-range-minimum time-range-maximum' : 'time-range'}
-            text={displayedValue}
-            mode={selectionMode}
-            minimumMinutes={minimumMinutes}
-            maximumMinutes={minutes}
-          />
+          <div className="time-values">
+            {areaPercentage !== null && (
+              <output
+                className="time-area-value"
+                aria-label={areaPercentageLabel(areaPercentage)}
+                aria-live="off"
+              >
+                {formatAreaPercentage(areaPercentage)}
+              </output>
+            )}
+            <AnimatedTimeValue
+              htmlFor={
+                isBetween
+                  ? 'time-range-minimum time-range-maximum'
+                  : 'time-range'
+              }
+              text={displayedValue}
+              mode={selectionMode}
+              minimumMinutes={minimumMinutes}
+              maximumMinutes={minutes}
+            />
+          </div>
         )}
       </div>
 

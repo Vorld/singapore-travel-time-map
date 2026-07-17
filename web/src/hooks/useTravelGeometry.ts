@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import { reachableArea } from '../lib/contour'
 import { UNREACHABLE, type Meta } from '../lib/data'
+import { countValidCells } from '../lib/grid'
 import { heatmapBands } from '../lib/heatmap'
 import { maxAcrossStarts } from '../lib/multistart'
 import type { Start } from '../lib/starts'
 import {
   hasTravelTimeSelectionMatch,
-  travelTimeSelectionArea,
+  travelTimeSelectionAreaResult,
   type TravelTimeSelection,
 } from '../lib/timeSelection'
 import type { UrlView } from '../lib/url'
@@ -29,13 +30,32 @@ export function useTravelGeometry(
   }, [travelTimeFields])
   const shownSelection = useAnimatedTravelTimeSelection(sharedTravelTimes, selection)
 
-  const boundary = useMemo(
+  const selectionAreaResult = useMemo(
     () =>
       meta && travelTimeFields.length > 0
-        ? travelTimeSelectionArea(meta.grid, travelTimeFields, shownSelection)
+        ? travelTimeSelectionAreaResult(
+            meta.grid,
+            travelTimeFields,
+            shownSelection,
+          )
         : null,
     [meta, shownSelection, travelTimeFields],
   )
+  const validCellCount = useMemo(
+    () =>
+      meta
+        ? countValidCells(
+            meta.validCells,
+            meta.grid.rows * meta.grid.cols,
+          )
+        : 0,
+    [meta],
+  )
+  const boundary = selectionAreaResult?.boundary ?? null
+  const areaPercentage =
+    selectionAreaResult && validCellCount > 0
+      ? (selectionAreaResult.matchingCellCount / validCellCount) * 100
+      : null
   const selectionHasMatches = useMemo(
     () => hasTravelTimeSelectionMatch(travelTimeFields, selection),
     [selection, travelTimeFields],
@@ -57,5 +77,12 @@ export function useTravelGeometry(
     [heatmapRequested, meta, sharedTravelTimes],
   )
 
-  return { boundary, selectionHasMatches, heatmapRequested, heatmap, frontier }
+  return {
+    boundary,
+    areaPercentage,
+    selectionHasMatches,
+    heatmapRequested,
+    heatmap,
+    frontier,
+  }
 }

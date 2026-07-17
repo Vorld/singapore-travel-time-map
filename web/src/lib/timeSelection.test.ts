@@ -7,7 +7,7 @@ import {
   isSelectableMinutes,
   selectionBoundsForInterval,
   snapMinutesToInterval,
-  travelTimeSelectionMask,
+  travelTimeSelectionAreaResult,
 } from './timeSelection'
 
 describe('travel-time interval grids', () => {
@@ -115,53 +115,100 @@ describe('Between-mode bounds', () => {
   })
 })
 
-describe('travelTimeSelectionMask', () => {
+describe('travelTimeSelectionAreaResult', () => {
   const fields = [
     new Uint8Array([15, 16, 30, 45, 255]),
     new Uint8Array([15, 20, 29, 50, 30]),
   ]
+  const grid = {
+    minLat: 1.2,
+    minLng: 103.6,
+    maxLat: 1.21,
+    maxLng: 103.65,
+    rows: 1,
+    cols: 5,
+    cellSizeMeters: 1000,
+  }
 
   it('includes a destination only when every start is within the upper bound', () => {
-    const mask = travelTimeSelectionMask(fields, {
+    const result = travelTimeSelectionAreaResult(grid, fields, {
       mode: 'within',
       minimumMinutes: 15,
       maximumMinutes: 30,
     })
 
-    expect(Array.from(mask!)).toEqual([1, 1, 1, 0, 0])
+    expect(result?.matchingCellCount).toBe(3)
   })
 
   it('applies the lower-exclusive, upper-inclusive predicate to every start', () => {
-    const mask = travelTimeSelectionMask(fields, {
+    const result = travelTimeSelectionAreaResult(grid, fields, {
       mode: 'between',
       minimumMinutes: 15,
       maximumMinutes: 30,
     })
 
-    expect(Array.from(mask!)).toEqual([0, 1, 1, 0, 0])
+    expect(result?.matchingCellCount).toBe(2)
   })
 
   it('includes exact zero only for a Within-zero selection', () => {
     const zeroField = [new Uint8Array([0, 1, 5])]
+    const zeroGrid = { ...grid, cols: 3, maxLng: 103.63 }
 
     expect(
-      Array.from(
-        travelTimeSelectionMask(zeroField, {
-          mode: 'within',
-          minimumMinutes: 0,
-          maximumMinutes: 0,
-        })!,
-      ),
-    ).toEqual([1, 0, 0])
+      travelTimeSelectionAreaResult(zeroGrid, zeroField, {
+        mode: 'within',
+        minimumMinutes: 0,
+        maximumMinutes: 0,
+      })?.matchingCellCount,
+    ).toBe(1)
     expect(
-      Array.from(
-        travelTimeSelectionMask(zeroField, {
-          mode: 'between',
-          minimumMinutes: 0,
-          maximumMinutes: 5,
-        })!,
-      ),
-    ).toEqual([0, 1, 1])
+      travelTimeSelectionAreaResult(zeroGrid, zeroField, {
+        mode: 'between',
+        minimumMinutes: 0,
+        maximumMinutes: 5,
+      })?.matchingCellCount,
+    ).toBe(2)
+  })
+
+  it('counts the same shared matches used to build the boundary', () => {
+    const grid = {
+      minLat: 1.2,
+      minLng: 103.6,
+      maxLat: 1.23,
+      maxLng: 103.63,
+      rows: 3,
+      cols: 3,
+      cellSizeMeters: 1000,
+    }
+    const result = travelTimeSelectionAreaResult(
+      grid,
+      [
+        new Uint8Array([0, 5, 10, 15, 20, 25, 30, 255, 45]),
+        new Uint8Array([0, 6, 9, 18, 19, 26, 29, 35, 255]),
+      ],
+      { mode: 'between', minimumMinutes: 10, maximumMinutes: 30 },
+    )
+
+    expect(result?.matchingCellCount).toBe(4)
+    expect(result?.boundary).not.toBeNull()
+  })
+
+  it('returns a zero count and no boundary for a valid empty result', () => {
+    const result = travelTimeSelectionAreaResult(
+      {
+        minLat: 1.2,
+        minLng: 103.6,
+        maxLat: 1.21,
+        maxLng: 103.61,
+        rows: 1,
+        cols: 1,
+        cellSizeMeters: 1000,
+      },
+      [new Uint8Array([30])],
+      { mode: 'within', minimumMinutes: 0, maximumMinutes: 0 },
+    )
+
+    expect(result).toEqual({ boundary: null, matchingCellCount: 0 })
   })
 
   it('reports whether the exact selection has any matching destination', () => {
@@ -188,20 +235,24 @@ describe('travelTimeSelectionMask', () => {
     ).toBe(false)
   })
 
-  it('returns no mask without a start and rejects mismatched fields', () => {
+  it('returns no result without a start and rejects mismatched fields', () => {
     expect(
-      travelTimeSelectionMask([], {
+      travelTimeSelectionAreaResult(grid, [], {
         mode: 'within',
         minimumMinutes: 15,
         maximumMinutes: 45,
       }),
     ).toBeNull()
     expect(() =>
-      travelTimeSelectionMask([new Uint8Array(2), new Uint8Array(3)], {
-        mode: 'within',
-        minimumMinutes: 15,
-        maximumMinutes: 45,
-      }),
+      travelTimeSelectionAreaResult(
+        grid,
+        [new Uint8Array(2), new Uint8Array(3)],
+        {
+          mode: 'within',
+          minimumMinutes: 15,
+          maximumMinutes: 45,
+        },
+      ),
     ).toThrow('travel-time field length mismatch')
   })
 })

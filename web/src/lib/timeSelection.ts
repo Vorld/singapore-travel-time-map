@@ -198,6 +198,29 @@ function destinationMatchesSelection(
   return true
 }
 
+interface TravelTimeSelectionMaskResult {
+  mask: Float64Array
+  matchingCellCount: number
+}
+
+function buildTravelTimeSelectionMask(
+  fields: readonly Uint8Array[],
+  selection: TravelTimeSelection,
+): TravelTimeSelectionMaskResult | null {
+  const length = validatedFieldLength(fields)
+  if (length === null) return null
+
+  const mask = new Float64Array(length)
+  let matchingCellCount = 0
+  for (let cellIndex = 0; cellIndex < length; cellIndex++) {
+    if (destinationMatchesSelection(fields, cellIndex, selection)) {
+      mask[cellIndex] = 1
+      matchingCellCount++
+    }
+  }
+  return { mask, matchingCellCount }
+}
+
 /** Check exact selection feedback without allocating or contouring a destination mask. */
 export function hasTravelTimeSelectionMatch(
   fields: readonly Uint8Array[],
@@ -212,38 +235,25 @@ export function hasTravelTimeSelectionMatch(
   return false
 }
 
-/**
- * Builds the canonical destination mask for a boundary selection. A cell matches
- * only when every start independently satisfies the predicate. Between uses a
- * lower-exclusive, upper-inclusive interval: lower < time <= upper.
- */
-export function travelTimeSelectionMask(
-  fields: readonly Uint8Array[],
-  selection: TravelTimeSelection,
-): Float64Array | null {
-  const length = validatedFieldLength(fields)
-  if (length === null) return null
-
-  const mask = new Float64Array(length)
-  for (let cellIndex = 0; cellIndex < length; cellIndex++) {
-    if (destinationMatchesSelection(fields, cellIndex, selection)) {
-      mask[cellIndex] = 1
-    }
-  }
-  return mask
+export interface TravelTimeSelectionAreaResult {
+  boundary: MultiPolygon | null
+  matchingCellCount: number
 }
 
-/** Convert the canonical selection mask into the boundary drawn by the map. */
-export function travelTimeSelectionArea(
+/** Build the boundary and its matched-cell count from one canonical mask pass. */
+export function travelTimeSelectionAreaResult(
   grid: GridDef,
   fields: readonly Uint8Array[],
   selection: TravelTimeSelection,
-): MultiPolygon | null {
-  const mask = travelTimeSelectionMask(fields, selection)
-  if (!mask) return null
+): TravelTimeSelectionAreaResult | null {
+  const result = buildTravelTimeSelectionMask(fields, selection)
+  if (!result) return null
 
-  for (let index = 0; index < mask.length; index++) {
-    if (mask[index] === 1) return maskToMultiPolygon(grid, mask)
+  return {
+    boundary:
+      result.matchingCellCount > 0
+        ? maskToMultiPolygon(grid, result.mask)
+        : null,
+    matchingCellCount: result.matchingCellCount,
   }
-  return null
 }

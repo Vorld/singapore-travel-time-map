@@ -54,13 +54,20 @@ function App() {
       state.minutes,
     ],
   )
-  const { boundary, selectionHasMatches, heatmapRequested, heatmap, frontier } =
-    useTravelGeometry(meta, state.starts, selection, state.view)
+  const {
+    boundary,
+    areaPercentage,
+    selectionHasMatches,
+    heatmapRequested,
+    heatmap,
+    frontier,
+  } = useTravelGeometry(meta, state.starts, selection, state.view)
   useUrlSync(
     hydrated,
     state.starts,
     selection,
     state.advancedOptions.intervalMinutes,
+    state.advancedOptions.showAreaPercentage,
     state.view,
   )
 
@@ -139,6 +146,11 @@ function App() {
           intervalMinutes={state.advancedOptions.intervalMinutes}
           selectionMode={state.advancedOptions.selectionMode}
           minimumMinutes={state.advancedOptions.minimumMinutes}
+          areaPercentage={
+            state.advancedOptions.showAreaPercentage && !heatmapRequested
+              ? areaPercentage
+              : null
+          }
           onMinimumChange={(minimumMinutes) =>
             dispatch({
               type: 'advancedOptionsChanged',
