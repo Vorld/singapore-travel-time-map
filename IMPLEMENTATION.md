@@ -59,7 +59,9 @@ singapore-travel-time-map/
 ├── IMPLEMENTATION.md          ← this file
 ├── README.md
 ├── .gitignore
-├── .github/workflows/ci.yml   ← lint + test + build on every PR
+├── .github/workflows/
+│   ├── ci.yml                 ← lint + test + build on every PR, main, and beta
+│   └── promotion-gate.yml     ← allows only beta to open a releasable PR to main
 │
 ├── traveltime-precomputation/ ← Python 3.12, runs locally, never deployed
 │   ├── pyproject.toml
@@ -78,6 +80,7 @@ singapore-travel-time-map/
 └── web/                       ← Vite + React + TypeScript
     ├── package.json
     ├── README.md              ← web architecture and development notes
+    ├── vercel.json            ← beta-only crawler response header
     ├── index.html
     └── src/
         ├── main.tsx
@@ -357,3 +360,41 @@ an existing link cannot overwrite it with empty state.
 - Controls: search box (top), an interval-aware one-handle Within slider or two-handle
   Between slider (bottom, thumb-reachable), a static legend in Heatmap Mode, and the
   start rail.
+
+---
+
+## 6. Web Deployment and Release Flow
+
+Vercel deploys the `web/` directory from three Git stages:
+
+| Stage | Git ref | URL | Purpose |
+|---|---|---|---|
+| Feature preview | any non-production feature branch | Vercel-generated URL | Review one change before integration |
+| Beta | `beta` | `https://beta.traveltime.sg` | Public staging against production data |
+| Production | `main` | `https://www.traveltime.sg` | Public stable release |
+
+`main` remains Vercel's Production branch. The beta domain is assigned to the
+`beta` Preview branch and uses a branch-scoped Preview value of
+`VITE_DATA_BASE_URL` equal to Production. The R2 CORS policy therefore allows
+`GET` from both public app origins. Because Vercel does not automatically add a
+crawler header to a custom Preview domain, `web/vercel.json` sends
+`X-Robots-Tag: noindex, nofollow` only on `beta.traveltime.sg`.
+
+### Runbook — release a web change
+
+1. Branch from `beta`, then open the feature PR back into `beta`.
+2. Merge only after the `web`, `traveltime-precomputation`, and `commits` checks
+   pass and the feature's Vercel preview works.
+3. Verify the merged result at `beta.traveltime.sg`: load desktop and mobile,
+   select a location, change travel time, restore a shared URL, exercise the
+   changed behavior, and check the browser console/network panel.
+4. Open a PR from the repository's `beta` branch to `main`. The required
+   `promotion-gate` check rejects every other source branch, including a branch
+   named `beta` in a fork.
+5. Merge the release PR with a merge commit. Vercel then deploys `main` to the
+   production domain.
+
+For an urgent availability problem, roll Vercel back to the last healthy
+Production deployment, then make the durable revert or fix through the same
+feature → `beta` → `main` path. Never fix only `main`, because that leaves beta
+without the production change.

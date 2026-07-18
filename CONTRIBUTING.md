@@ -19,6 +19,26 @@ Dev setup information is in the [README](README.md#development). The technical d
 is in [IMPLEMENTATION.md](IMPLEMENTATION.md). Code contributions are submitted under
 the project's [AGPL-3.0-only license](LICENSE).
 
+### Branch and release flow
+
+All feature and fix PRs target the long-lived `beta` branch. Once merged, the
+change is available on the public staging site at
+[beta.traveltime.sg](https://beta.traveltime.sg) for production-data testing.
+Production releases are separate PRs from `beta` to `main`; a required status
+check blocks every other source branch from merging into `main`.
+
+Create new work from the latest beta branch:
+
+```sh
+git switch beta
+git pull --ff-only
+git switch -c feat/short-description
+```
+
+Maintainers promote a tested beta release to `main` with a merge commit. Urgent
+fixes follow the same feature → `beta` → `main` path so the two environments do
+not drift.
+
 Before opening a PR:
 
 - For anything non-trivial, open an issue first so we can agree on the approach
