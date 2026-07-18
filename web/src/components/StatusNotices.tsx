@@ -1,4 +1,5 @@
 import type { Status } from '../lib/appState'
+import type { TravelTimeSelectionMode } from '../lib/timeSelection'
 import { ErrorState } from './ErrorState'
 
 interface Props {
@@ -8,7 +9,9 @@ interface Props {
   placingIndex: number | null
   startsCount: number
   minutes: number
-  noSharedArea: boolean
+  minimumMinutes: number
+  selectionMode: TravelTimeSelectionMode
+  noMatchingArea: boolean
 }
 
 export function StatusNotices({
@@ -18,7 +21,9 @@ export function StatusNotices({
   placingIndex,
   startsCount,
   minutes,
-  noSharedArea,
+  minimumMinutes,
+  selectionMode,
+  noMatchingArea,
 }: Props) {
   const showPlacement = placingIndex !== null && status !== 'loading' && status !== 'error'
 
@@ -53,9 +58,13 @@ export function StatusNotices({
           )}
         </div>
       )}
-      {startsCount >= 2 && noSharedArea && (
+      {startsCount > 0 && noMatchingArea && (
         <div className="notice plate" role="status">
-          {`Nowhere is within ${minutes} min of every start. Try a longer travel time.`}
+          {selectionMode === 'between'
+            ? startsCount >= 2
+              ? `No places are more than ${minimumMinutes} min and within ${minutes} min of every start. Try widening the range.`
+              : `No places are more than ${minimumMinutes} min and within ${minutes} min of this start. Try widening the range.`
+            : `Nowhere is within ${minutes} min of every start. Try a longer travel time.`}
         </div>
       )}
     </>

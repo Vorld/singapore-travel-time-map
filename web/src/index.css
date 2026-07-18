@@ -57,6 +57,8 @@
 
   --z-chrome: 10;
   --z-dropdown: 20;
+  --z-advanced: 30;
+  --advanced-drawer-width: clamp(20rem, 28vw, 24rem);
 }
 
 *,
@@ -280,7 +282,7 @@ body {
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   overflow: hidden;
-  border-top: 0.25rem solid var(--accent);
+  border-top: 1px solid var(--edge);
   box-shadow: 0 1.25rem 4rem rgb(0 0 0 / 0.38);
   animation: about-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -555,14 +557,38 @@ body {
 
 /* ---- Time slider: the control drawn as an MRT line ---- */
 
-.time-slider {
+/* The dock positions the slider and, on mobile, is the swipe-up surface that
+   drags the advanced-options sheet along with the finger. */
+.slider-dock {
   position: absolute;
   z-index: var(--z-chrome);
   bottom: var(--slider-bottom);
   left: 50%;
   transform: translateX(-50%);
   width: var(--slider-width);
+  display: flex;
+  flex-direction: column;
+}
+
+.time-slider {
   padding: 0.875rem 1.125rem 0.625rem;
+}
+
+/* Vertical card gestures are claimed only by the real rear-card edge and
+   non-interactive slider chrome. The range and heatmap controls remain native. */
+.advanced-card-stack {
+  --stack-progress: 0;
+  --stack-seam-radius: calc((1 - var(--stack-progress)) * var(--radius));
+  /* The rear options card and planted slider share this total height. */
+  height: 70vh;
+  height: 70dvh;
+  z-index: var(--z-advanced);
+  pointer-events: none;
+}
+
+.advanced-card-stack .time-slider-header,
+.advanced-card-stack .time-labels {
+  touch-action: none;
 }
 
 .time-slider-header {
@@ -572,13 +598,48 @@ body {
   margin-bottom: 0.25rem;
 }
 
-.time-slider-header label {
+.time-slider-heading {
   font-family: var(--font-signage);
   font-weight: 500;
   font-size: 0.9375rem;
 }
 
+.time-values {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.time-area-value {
+  flex-shrink: 0;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface-raise);
+  color: var(--text);
+  font-family: var(--font-signage);
+  font-weight: 500;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: time-area-value-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 200ms ease-out;
+}
+
+@keyframes time-area-value-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
 .time-value {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
   font-family: var(--font-signage);
   font-weight: 500;
   font-size: 0.9375rem;
@@ -588,6 +649,68 @@ body {
   color: var(--accent-ink, #fff);
   font-variant-numeric: tabular-nums;
   transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+.time-value-sizer {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.time-value-sizer::before {
+  content: attr(data-text);
+}
+
+.time-value-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+
+.time-value-copy.is-entering.is-forward {
+  animation: time-value-enter-forward 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-leaving.is-forward {
+  animation: time-value-leave-forward 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-entering.is-reverse {
+  animation: time-value-enter-reverse 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.time-value-copy.is-leaving.is-reverse {
+  animation: time-value-leave-reverse 240ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+@keyframes time-value-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@keyframes time-value-leave-forward {
+  to {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes time-value-enter-reverse {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes time-value-leave-reverse {
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
 }
 
 /* Heatmap toggle: a station-roundel emblem on the "Travel time" title. Pressing it
@@ -692,10 +815,27 @@ body {
 }
 
 .time-track-fill {
-  left: 14px;
-  width: calc(var(--p) * (100% - 28px));
+  left: calc(14px + var(--p-start) * (100% - 28px));
+  width: calc((var(--p-end) - var(--p-start)) * (100% - 28px));
   background: var(--accent);
   transition: background-color 200ms ease-out;
+}
+
+.time-minor-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.time-minor-tick {
+  position: absolute;
+  top: calc(50% + 0.1875rem);
+  left: calc(14px + var(--t) * (100% - 28px));
+  width: 1px;
+  height: 4px;
+  background: var(--text-soft);
+  opacity: 0.6;
+  transform: translateX(-50%);
 }
 
 .time-tick {
@@ -733,6 +873,40 @@ body {
   cursor: pointer;
 }
 
+/* Two native range inputs share the same visual track. Only their thumbs accept
+   pointers, while each full input remains keyboard-focusable and screen-reader
+   accessible. The upper handle sits above the lower one when their hit areas meet. */
+.time-track.is-between input {
+  pointer-events: none;
+}
+
+.time-track.is-between input::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+
+.time-track.is-between input::-moz-range-thumb {
+  pointer-events: auto;
+}
+
+.time-range-minimum {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.time-range-maximum {
+  z-index: 3;
+}
+
+.time-track input::-webkit-slider-runnable-track {
+  border: 0;
+  background: transparent;
+}
+
+.time-track input::-moz-range-track {
+  border: 0;
+  background: transparent;
+}
+
 /* Thumb: interchange-station roundel */
 .time-track input::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -742,7 +916,8 @@ body {
   background: #fff;
   border: 7px solid var(--accent);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease-out, border-color 200ms ease-out;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease-out;
 }
 
 .time-track input::-moz-range-thumb {
@@ -752,7 +927,28 @@ body {
   background: #fff;
   border: 7px solid var(--accent);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease-out, border-color 200ms ease-out;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease-out;
+}
+
+.time-track:not(.is-between) .time-range-minimum::-webkit-slider-thumb {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+.time-track:not(.is-between) .time-range-minimum::-moz-range-thumb {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+.time-track.is-between .time-range-minimum::-webkit-slider-thumb {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.time-track.is-between .time-range-minimum::-moz-range-thumb {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .time-track input:active::-webkit-slider-thumb {
@@ -792,6 +988,410 @@ body {
   transform: translateX(-50%);
 }
 
+/* ---- Advanced options: mobile card stack + desktop drawer ---- */
+
+/* A real clipping stage lets the actual options card sit behind the slider.
+   Its translated body cannot leak below the dock while it is tucked away. */
+.advanced-card-stage {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  flex: 1;
+  margin-bottom: -0.5rem;
+  overflow: clip;
+  border-radius: var(--radius) var(--radius) 0 0;
+  pointer-events: none;
+}
+
+.advanced-options-mobile-card {
+  --options-card-surface: color-mix(in oklab, var(--surface), black 10%);
+  position: absolute;
+  inset: 0;
+  transform: translateY(calc((1 - var(--stack-progress)) * (100% - 22px)));
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.advanced-options-mobile-card .advanced-options-panel,
+.advanced-options-mobile-card .advanced-options-header {
+  background: var(--options-card-surface);
+}
+
+.advanced-options-mobile-card .advanced-options-sheet-grabber {
+  background: color-mix(in oklab, var(--hairline), white 14%);
+}
+
+.advanced-card-stack[data-sheet-phase='open'] .advanced-options-mobile-card,
+.advanced-card-stack[data-sheet-phase='dragging-closed'] .advanced-options-mobile-card {
+  pointer-events: auto;
+}
+
+.advanced-card-stack[data-sheet-phase^='settling'] .advanced-options-mobile-card {
+  pointer-events: none;
+}
+
+/* The seam morphs with the card itself: rounded while layered, square when joined. */
+.advanced-card-stack .advanced-options-panel {
+  border-radius: var(--radius) var(--radius) var(--stack-seam-radius)
+    var(--stack-seam-radius);
+  transition: border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.advanced-card-stack .time-slider {
+  border-radius: var(--stack-seam-radius) var(--stack-seam-radius) var(--radius)
+    var(--radius);
+  transition: border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.advanced-card-stack[data-sheet-phase^='dragging'] .advanced-options-panel,
+.advanced-card-stack[data-sheet-phase^='dragging'] .time-slider {
+  transition: none;
+}
+
+/* The slider remains the planted front card while settings pull up behind it. */
+.advanced-card-stack .slider-front-card {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* Invisible semantic hit targets sit over the real card surfaces; they add no
+   duplicate edge, colour, or geometry of their own. */
+.advanced-card-open-hitbox {
+  position: absolute;
+  z-index: 4;
+  top: -1.8125rem;
+  left: 50%;
+  width: 4.5rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translateX(-50%);
+}
+
+.advanced-card-stack:not([data-sheet-phase='closed']) .advanced-card-open-hitbox {
+  pointer-events: none;
+}
+
+.advanced-card-stack[data-sheet-phase^='dragging'] .advanced-options-mobile-card {
+  transition: none;
+}
+
+.advanced-card-open-hitbox:focus-visible {
+  outline: 2px solid var(--focus-color, var(--accent));
+  outline-offset: -0.25rem;
+}
+
+.advanced-options-sheet-grabber {
+  display: block;
+  width: 2.25rem;
+  height: 0.1875rem;
+  border-radius: 999px;
+  background: var(--hairline);
+}
+
+.advanced-options-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 1px solid var(--edge);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.24);
+}
+
+.advanced-options-header {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 4rem;
+  padding: 1.25rem 1rem 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.advanced-options-swipe-header {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.advanced-options-sheet-grabber {
+  position: absolute;
+  top: 0.3125rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.advanced-options-header h2,
+.advanced-options-section legend,
+.advanced-options-section h3 {
+  margin: 0;
+  font-family: var(--font-signage);
+  font-weight: 500;
+}
+
+.advanced-options-header h2 {
+  min-width: 0;
+  font-size: 1.375rem;
+  line-height: 1.15;
+}
+
+.advanced-options-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: var(--surface-raise);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.advanced-options-close:hover {
+  border-color: var(--text-soft);
+  background: var(--hairline);
+  color: var(--text);
+}
+
+.advanced-options-close:active {
+  background: #555a62;
+}
+
+.advanced-options-body {
+  min-height: 0;
+  flex: 1;
+  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.advanced-options-mode-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) - 0.125rem);
+  background: var(--surface-raise);
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.advanced-options-section {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.advanced-options-section + .advanced-options-section {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.advanced-options-section legend,
+.advanced-options-section h3 {
+  padding: 0;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.advanced-options-description {
+  margin: 0.375rem 0 0.75rem;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.advanced-options-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.1875rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface-raise);
+}
+
+.advanced-options-segment {
+  position: relative;
+  min-width: 0;
+}
+
+.advanced-options-segment input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.advanced-options-segment span {
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) - 0.1875rem);
+  color: var(--text-soft);
+  text-align: center;
+  font-size: 0.9375rem;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.advanced-options-segment input:checked + span {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+
+/* Heatmap chrome cycles through the whole colour ramp, so use a neutral selected
+   state instead of pairing that animated colour with one stop's remembered ink. */
+.app.heatmap .advanced-options-segment input:checked + span {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.advanced-options-segment input:focus-visible {
+  outline: none;
+}
+
+.advanced-options-segment input:focus-visible + span {
+  outline: 2px solid var(--focus-color, var(--accent));
+  outline-offset: 2px;
+}
+
+.advanced-options-segment input:disabled {
+  cursor: not-allowed;
+}
+
+.advanced-options-segment input:disabled + span {
+  opacity: 0.5;
+}
+
+.advanced-options-switch-row {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.advanced-options-switch-row .advanced-options-description {
+  margin-bottom: 0;
+}
+
+.advanced-options-switch {
+  position: relative;
+  width: 3rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.advanced-options-switch input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.advanced-options-switch-track {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--surface-raise);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.advanced-options-switch-track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.1875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--text-soft);
+  transform: translateY(-50%);
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
+}
+
+.advanced-options-switch input:checked + .advanced-options-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.advanced-options-switch input:checked + .advanced-options-switch-track::before {
+  background: var(--accent-ink, #fff);
+  transform: translate(1.375rem, -50%);
+}
+
+.app.heatmap .advanced-options-switch input:checked + .advanced-options-switch-track {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.app.heatmap
+  .advanced-options-switch
+  input:checked
+  + .advanced-options-switch-track::before {
+  background: var(--surface);
+}
+
+.advanced-options-switch input:focus-visible {
+  outline: none;
+}
+
+.advanced-options-switch input:focus-visible + .advanced-options-switch-track {
+  outline: 2px solid var(--focus-color, var(--accent));
+  outline-offset: 2px;
+}
+
+.advanced-options-switch:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.advanced-options-switch input:disabled {
+  cursor: not-allowed;
+}
+
+.advanced-options-switch input:disabled + .advanced-options-switch-track {
+  opacity: 0.5;
+}
+
+@keyframes advanced-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
 /* ---- Starts rail ---- */
 
 .starts-rail {
@@ -804,6 +1404,13 @@ body {
   padding: 0;
   overflow: visible;
   pointer-events: none;
+}
+
+@media (max-width: 63.999rem) {
+  /* The mobile rear-card peek grows the slider dock upward; keep the rail's gap. */
+  .starts-rail {
+    bottom: calc(var(--slider-bottom) + 9rem);
+  }
 }
 
 .starts-list {
@@ -1028,6 +1635,75 @@ body {
   }
 }
 
+@media (min-width: 64rem) {
+  .advanced-options-desktop-trigger {
+    position: fixed;
+    z-index: calc(var(--z-advanced) + 1);
+    top: 50%;
+    right: 0;
+    width: 2.75rem;
+    min-height: 8rem;
+    padding: 0.75rem 0.5rem;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--edge);
+    border-right: 0;
+    border-radius: var(--radius) 0 0 var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text-soft);
+    font-family: var(--font-signage);
+    font-weight: 500;
+    writing-mode: vertical-rl;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: right 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  .advanced-options-desktop-trigger:hover,
+  .advanced-options-desktop-trigger[aria-expanded='true'] {
+    background: var(--surface-raise);
+    color: var(--text);
+  }
+
+  .advanced-options-desktop.is-open .advanced-options-desktop-trigger {
+    right: var(--advanced-drawer-width);
+  }
+
+  .advanced-options-drawer {
+    position: fixed;
+    z-index: var(--z-advanced);
+    inset: 0 0 0 auto;
+    width: var(--advanced-drawer-width);
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .advanced-options-drawer .advanced-options-panel {
+    border: 0;
+    border-top: 0.25rem solid var(--accent);
+    border-left: 1px solid var(--edge);
+    border-radius: 0;
+    box-shadow: -1.25rem 0 4rem rgb(0 0 0 / 0.28);
+    animation: advanced-drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .advanced-options-drawer .advanced-options-header {
+    padding-top: 1rem;
+  }
+
+  .advanced-options-drawer .advanced-options-body {
+    padding-bottom: 1.25rem;
+  }
+
+  /* The drawer overlays rather than reflows the map. Keep OneMap's legal
+     attribution visible by sliding that one map control just outside it. */
+  .app:has(.advanced-options-desktop.is-open) .maplibregl-ctrl-bottom-right {
+    right: var(--advanced-drawer-width);
+  }
+}
+
 /* Preserve both 48px actions while giving the compact search hint enough room
    on the narrowest supported phones. */
 @media (max-width: 340px) {
@@ -1077,8 +1753,15 @@ body {
   }
   .notice,
   .start-shape,
-  .about-panel {
+  .about-panel,
+  .advanced-options-panel {
     animation: none;
+  }
+  /* Finger-tracking is the user's own motion; only the release snap shrinks. */
+  .advanced-options-mobile-card,
+  .advanced-card-stack .advanced-options-panel,
+  .advanced-card-stack .time-slider {
+    transition-duration: 1ms;
   }
   .loading-dots span {
     animation: none;
@@ -1089,6 +1772,12 @@ body {
   .searchbox-row .search-action,
   .search-results button,
   .about-close,
+  .advanced-options-close,
+  .advanced-options-desktop-trigger,
+  .advanced-options-segment span,
+  .advanced-options-switch-track,
+  .advanced-options-switch-track::before,
+  .time-area-value,
   .about-body a,
   .heatmap-toggle,
   .start-pill-main,
@@ -1097,5 +1786,9 @@ body {
   .start-share,
   .start-marker {
     transition: none;
+  }
+  .time-value-copy,
+  .time-area-value {
+    animation: none;
   }
 }

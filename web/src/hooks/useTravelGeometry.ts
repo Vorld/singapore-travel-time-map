@@ -1,91 +1,88 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { reachableArea } from '../lib/contour'
 import { UNREACHABLE, type Meta } from '../lib/data'
+import { countValidCells } from '../lib/grid'
 import { heatmapBands } from '../lib/heatmap'
 import { maxAcrossStarts } from '../lib/multistart'
 import type { Start } from '../lib/starts'
+import {
+  hasTravelTimeSelectionMatch,
+  travelTimeSelectionAreaResult,
+  type TravelTimeSelection,
+} from '../lib/timeSelection'
 import type { UrlView } from '../lib/url'
+import { useAnimatedTravelTimeSelection } from './useAnimatedTravelTimeSelection'
 
 export function useTravelGeometry(
   meta: Meta | null,
   starts: readonly Start[],
-  minutes: number,
+  selection: TravelTimeSelection,
   view: UrlView,
 ) {
-  const activeTravelTimes = useMemo(() => {
-    if (starts.length === 0) return null
-    if (starts.length === 1) return starts[0].travelTimes
-    return maxAcrossStarts(starts.map((start) => start.travelTimes))
-  }, [starts])
-  const shownMinutes = useAnimatedMinutes(activeTravelTimes, minutes)
-
-  const boundary = useMemo(
-    () =>
-      meta && activeTravelTimes
-        ? reachableArea(meta.grid, activeTravelTimes, shownMinutes)
-        : null,
-    [activeTravelTimes, meta, shownMinutes],
+  const travelTimeFields = useMemo(
+    () => starts.map((start) => start.travelTimes),
+    [starts],
   )
-  const boundaryAtSelectedMinutes = useMemo(
+  const sharedTravelTimes = useMemo(() => {
+    if (travelTimeFields.length === 0) return null
+    if (travelTimeFields.length === 1) return travelTimeFields[0]
+    return maxAcrossStarts(travelTimeFields)
+  }, [travelTimeFields])
+  const shownSelection = useAnimatedTravelTimeSelection(sharedTravelTimes, selection)
+
+  const selectionAreaResult = useMemo(
     () =>
-      meta && activeTravelTimes ? reachableArea(meta.grid, activeTravelTimes, minutes) : null,
-    [activeTravelTimes, meta, minutes],
+      meta && travelTimeFields.length > 0
+        ? travelTimeSelectionAreaResult(
+            meta.grid,
+            travelTimeFields,
+            shownSelection,
+          )
+        : null,
+    [meta, shownSelection, travelTimeFields],
+  )
+  const validCellCount = useMemo(
+    () =>
+      meta
+        ? countValidCells(
+            meta.validCells,
+            meta.grid.rows * meta.grid.cols,
+          )
+        : 0,
+    [meta],
+  )
+  const boundary = selectionAreaResult?.boundary ?? null
+  const areaPercentage =
+    selectionAreaResult && validCellCount > 0
+      ? (selectionAreaResult.matchingCellCount / validCellCount) * 100
+      : null
+  const selectionHasMatches = useMemo(
+    () => hasTravelTimeSelectionMatch(travelTimeFields, selection),
+    [selection, travelTimeFields],
   )
 
   const heatmapRequested = view === 'heatmap'
   const heatmap = useMemo(
     () =>
-      heatmapRequested && meta && activeTravelTimes
-        ? heatmapBands(meta.grid, activeTravelTimes)
+      heatmapRequested && meta && sharedTravelTimes
+        ? heatmapBands(meta.grid, sharedTravelTimes)
         : null,
-    [activeTravelTimes, heatmapRequested, meta],
+    [heatmapRequested, meta, sharedTravelTimes],
   )
   const frontier = useMemo(
     () =>
-      heatmapRequested && meta && activeTravelTimes
-        ? reachableArea(meta.grid, activeTravelTimes, UNREACHABLE - 1)
+      heatmapRequested && meta && sharedTravelTimes
+        ? reachableArea(meta.grid, sharedTravelTimes, UNREACHABLE - 1)
         : null,
-    [activeTravelTimes, heatmapRequested, meta],
+    [heatmapRequested, meta, sharedTravelTimes],
   )
 
-  return { boundary, boundaryAtSelectedMinutes, heatmapRequested, heatmap, frontier }
-}
-
-function useAnimatedMinutes(travelTimes: Uint8Array | null, minutes: number): number {
-  const [shownMinutes, setShownMinutes] = useState(45)
-  const shownMinutesRef = useRef(45)
-  const previousTravelTimesRef = useRef<Uint8Array | null>(null)
-
-  useEffect(() => {
-    if (!travelTimes) {
-      previousTravelTimesRef.current = null
-      return
-    }
-
-    const isNewOrigin = previousTravelTimesRef.current !== travelTimes
-    previousTravelTimesRef.current = travelTimes
-    const from = isNewOrigin ? 0 : shownMinutesRef.current
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      shownMinutesRef.current = minutes
-      setShownMinutes(minutes)
-      return
-    }
-    if (from === minutes) return
-
-    const duration = 350
-    const startedAt = performance.now()
-    shownMinutesRef.current = from
-    setShownMinutes(from)
-    let frame = requestAnimationFrame(function step(now: number) {
-      const progress = Math.min((now - startedAt) / duration, 1)
-      const eased = 1 - (1 - progress) ** 3
-      shownMinutesRef.current = from + (minutes - from) * eased
-      setShownMinutes(shownMinutesRef.current)
-      if (progress < 1) frame = requestAnimationFrame(step)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [minutes, travelTimes])
-
-  return shownMinutes
+  return {
+    boundary,
+    areaPercentage,
+    selectionHasMatches,
+    heatmapRequested,
+    heatmap,
+    frontier,
+  }
 }

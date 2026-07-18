@@ -64,6 +64,11 @@ Shipped after the MVP (see §18–19):
 * A heatmap view showing travel times across the whole island
 * Multiple starting points with a shared reachable area
 
+Planned after the shipped enhancements (see §20):
+
+* Optional advanced options for finer travel-time intervals, travel-time ranges,
+  and reachable-area percentage
+
 ### Out of Scope
 
 The product does not include:
@@ -77,7 +82,8 @@ The product does not include:
 * User accounts
 * Login
 * Side-by-side commute comparisons
-* Advanced filters
+* Journey-planner filters such as transport modes, services, routes, fares, or
+  departure times
 * Real estate listings
 * Recommendation engine
 
@@ -105,7 +111,8 @@ The selected location should be clearly shown on the map.
 
 ### 8.2 Travel-Time Limit
 
-The user should be able to choose a travel-time limit in 15 minute intervals:
+By default, the user should be able to choose a travel-time limit in 15 minute
+intervals:
 
 * 15 minutes
 * 30 minutes
@@ -114,6 +121,9 @@ The user should be able to choose a travel-time limit in 15 minute intervals:
 * 75 minutes
 * 90 minutes
 
+Advanced options allow the user to use a 5 minute or 1 minute interval from 0 to
+90 minutes and optionally extend the selector to 150 minutes (see §20).
+
 ## 9. Main Output
 
 The app displays a reachable-area boundary on the map.
@@ -121,6 +131,10 @@ The app displays a reachable-area boundary on the map.
 The boundary represents:
 
 > Places in Singapore that are estimated to be reachable from the selected location within the selected travel time.
+
+When the user selects a travel-time range, the boundary instead represents
+places whose estimated travel time falls between the selected lower and upper
+limits (see §20).
 
 The map should make the reachable area visually obvious.
 
@@ -187,6 +201,7 @@ A shared link should preserve:
 
 * Selected home location
 * Selected travel-time limit
+* Any advanced options that affect the displayed result
 * Current map result
 
 The recipient opening the link should see the same reachable-area view.
@@ -312,7 +327,109 @@ Adding people should feel as simple as setting the first location. A shared
 link preserves all starting points and the selected time. The single-start
 experience remains the default and must stay as simple as before.
 
-## 20. MVP Definition
+## 20. Advanced Options (Shipped)
+
+Advanced options let users refine the existing travel-time question without
+turning the product into a journey planner. They are optional and secondary to
+the core map flow. A user who never opens them should get the same experience
+as today.
+
+The defaults are:
+
+* 15 minute slider interval
+* 90 minute travel-time range
+* Destinations within the selected travel time
+* Reachable-area percentage hidden
+
+Slider interval (§20.1), travel-time selection (§20.2), and reachable-area
+percentage (§20.3), and the extended travel-time range (§20.4) are shipped.
+
+### 20.1 Slider Interval (Shipped)
+
+The user can choose a 1 minute, 5 minute, or 15 minute interval for the
+travel-time selector. This changes the available increments, not the meaning or
+accuracy of the travel-time estimate. On the default scale, the selectable ranges
+are 0–90, 0–90, and 15–90 minutes respectively. The optional extended scale raises
+only those upper bounds to 150 minutes (see §20.4).
+
+Changing to a finer interval preserves valid selected bounds. Changing to a
+coarser interval clamps a bound below the new minimum, otherwise moving it to the
+nearest available value. A Between range that would collapse remains at least one
+interval wide. Fine-interval sliders label zero and each 15-minute landmark. The
+1-minute and 5-minute intervals share a tick at each unlabelled 5-minute stop;
+individual 1-minute stops are selectable without adding visual ticks.
+
+At every interval, boundary motion follows the latest slider selection without
+queueing intermediate targets or overshooting it. Reduced-motion preferences show
+the latest boundary immediately.
+
+### 20.2 Travel-Time Selection (Shipped)
+
+The user can choose between two ways of defining a boundary result:
+
+* **Within** — destinations whose estimated travel time is no more than the
+  selected limit. This is the default.
+* **Between** — destinations whose estimated travel time is greater than the lower
+  limit and no more than the upper limit: `lower < time <= upper`.
+
+Between uses the selected slider interval for both its lower and upper handles,
+which cannot cross. The lower bound is remembered when switching back to Within.
+Entering Between preserves the upper bound where possible and creates a range at
+least one interval wide. The upper bound continues to determine the boundary
+colour; values between the 15-minute landmarks use the same continuous colour ramp
+as the heatmap.
+
+With multiple starting points, **every start independently** must satisfy the
+selected predicate at a destination. An empty Between result shows feedback for
+both single- and multi-start maps. A shared Between result stores the lower bound
+as `from=<minutes>`; the existing `t` parameter remains the upper bound. Shared
+links store non-default intervals as `step=1` or `step=5`.
+
+### 20.3 Reachable-Area Percentage (Shipped)
+
+The user can optionally show an estimated percentage of Singapore that matches
+the current boundary result. It is estimated as the matching equal-sized grid
+cells divided by all valid mapped cells. With multiple starts, it describes the
+shared result where every start satisfies the selection.
+
+The percentage appears in a secondary pill immediately before the travel-time
+pill and follows the animated boundary. It uses at most one decimal place, shows
+`<0.1%` for a smaller non-zero result, and shows `0%` for a valid empty result.
+It updates when the starting points, travel-time bounds, or selection mode changes.
+Without metadata or a loaded start, the product must not show a stale or guessed
+percentage. Shared links store the enabled setting as `area=1`.
+
+### 20.4 Travel-Time Range (Shipped)
+
+The user can choose whether the travel-time selector ends at 90 or 150 minutes.
+The 90-minute range is the default. Extending the range changes only the upper
+endpoint: 1-minute and 5-minute intervals still start at 0, while the 15-minute
+interval still starts at 15. The extended selector retains labelled 15-minute
+landmarks through 150 minutes and the same 5-minute ticks for both fine intervals.
+
+Enabling the extended range preserves valid selected bounds. Returning to 90
+minutes preserves bounds at or below 90 and clamps higher bounds; a Between range
+that would collapse remains one interval wide. Boundary values above 90 use the
+existing 90+ brown while the value pill continues to show the exact minute. Shared
+links store the non-default range as `range=150`.
+
+### 20.5 Relationship to the Core Experience
+
+Advanced options refine Boundary Mode. Heatmap Mode remains the whole-island
+travel-time view described in §18. Switching views must preserve advanced
+selections so they are still present when the user returns to Boundary Mode.
+
+While Heatmap Mode is active, the advanced controls are disabled and explain that
+they apply to Boundary Mode. Heatmap geometry, colours, legend, and frontier do not
+change in response to interval, range, Between, or area-percentage state. Shared
+Heatmap links may still carry `from`, `step`, `range`, and `area` so the selection
+is restored on return to Boundary Mode.
+
+Any advanced option that affects the displayed result must be preserved in a
+shared link. Advanced options must remain visually secondary to the map and the
+core location and travel-time controls.
+
+## 21. MVP Definition
 
 The first version should be limited to:
 

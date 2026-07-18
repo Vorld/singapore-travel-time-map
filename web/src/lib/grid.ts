@@ -40,6 +40,17 @@ export function isValidCell(bitmap: Uint8Array, cellId: number): boolean {
   return (bitmap[cellId >> 3] & (0x80 >> (cellId & 7))) !== 0
 }
 
+export function countValidCells(
+  bitmap: Uint8Array,
+  totalCells: number,
+): number {
+  let count = 0
+  for (let cellId = 0; cellId < totalCells; cellId++) {
+    if (isValidCell(bitmap, cellId)) count++
+  }
+  return count
+}
+
 /**
  * Searches outward ring by ring and returns the nearest valid cell in the first
  * ring that contains one. Returns null when no candidate exists within maxRings.
