@@ -1,5 +1,6 @@
-import { lazy, Suspense, useReducer, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useMemo, useReducer, useState, type CSSProperties } from 'react'
 import { AboutDialog } from './components/AboutDialog'
+import { AdvancedOptions } from './components/AdvancedOptions'
 import { EmptyState } from './components/EmptyState'
 import { SearchBox } from './components/SearchBox'
 import { StartsRail } from './components/StartsRail'
@@ -11,7 +12,7 @@ import { useTravelGeometry } from './hooks/useTravelGeometry'
 import { useUrlSync } from './hooks/useUrlSync'
 import { appReducer, INITIAL_APP_STATE } from './lib/appState'
 import { searchPlaces } from './lib/onemap'
-import { stopIndex, TIME_STOPS } from './lib/timeStops'
+import { rampColor, rampInkColor } from './lib/travelTimeColors'
 
 /* MapLibre dominates the bundle, so the map loads as its own chunk: the chrome
    (search, slider, empty state) paints while the engine streams in. */
@@ -41,18 +42,46 @@ function App() {
     state,
     dispatch,
   )
-  const { boundary, boundaryAtSelectedMinutes, heatmapRequested, heatmap, frontier } =
-    useTravelGeometry(meta, state.starts, state.minutes, state.view)
-  useUrlSync(hydrated, state.starts, state.minutes, state.view)
+  const selection = useMemo(
+    () => ({
+      mode: state.advancedOptions.selectionMode,
+      minimumMinutes: state.advancedOptions.minimumMinutes,
+      maximumMinutes: state.minutes,
+    }),
+    [
+      state.advancedOptions.minimumMinutes,
+      state.advancedOptions.selectionMode,
+      state.minutes,
+    ],
+  )
+  const {
+    boundary,
+    areaPercentage,
+    selectionHasMatches,
+    heatmapRequested,
+    heatmap,
+    frontier,
+  } = useTravelGeometry(meta, state.starts, selection, state.view)
+  useUrlSync(
+    hydrated,
+    state.starts,
+    selection,
+    state.advancedOptions.intervalMinutes,
+    state.advancedOptions.scaleMaximumMinutes,
+    state.advancedOptions.showAreaPercentage,
+    state.view,
+  )
 
-  const selectedTimeStop = TIME_STOPS[stopIndex(state.minutes)]
-  const accent = heatmapRequested ? 'var(--heatmap-accent)' : selectedTimeStop.color
-  const noSharedArea =
-    state.starts.length >= 2 &&
+  const areaColor = rampColor(state.minutes)
+  const accent = heatmapRequested ? 'var(--heatmap-accent)' : areaColor
+  const shouldReportNoMatchingArea =
+    selection.mode === 'between' ? state.starts.length >= 1 : state.starts.length >= 2
+  const noMatchingArea =
+    shouldReportNoMatchingArea &&
     !heatmapRequested &&
     state.placingIndex === null &&
     state.status === 'ready' &&
-    boundaryAtSelectedMinutes === null
+    !selectionHasMatches
 
   return (
     <div
@@ -60,7 +89,7 @@ function App() {
       style={
         {
           '--accent': accent,
-          '--accent-ink': selectedTimeStop.ink,
+          '--accent-ink': rampInkColor(state.minutes),
         } as CSSProperties
       }
     >
@@ -71,7 +100,7 @@ function App() {
             state.focusedIndex < state.starts.length ? state.focusedIndex : null
           }
           boundary={boundary}
-          areaColor={selectedTimeStop.color}
+          areaColor={areaColor}
           heatmap={heatmap}
           frontier={frontier}
           onMapClick={selectStart}
@@ -92,7 +121,9 @@ function App() {
           placingIndex={state.placingIndex}
           startsCount={state.starts.length}
           minutes={state.minutes}
-          noSharedArea={noSharedArea}
+          minimumMinutes={state.advancedOptions.minimumMinutes}
+          selectionMode={state.advancedOptions.selectionMode}
+          noMatchingArea={noMatchingArea}
         />
       </div>
       <StartsRail
@@ -105,13 +136,34 @@ function App() {
         onAdd={addStart}
         onRemove={removeStart}
       />
-      <TimeSlider
-        minutes={state.minutes}
-        onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
-        heatmap={heatmapRequested}
-        startsCount={state.starts.length}
-        onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
-      />
+      <AdvancedOptions
+        value={state.advancedOptions}
+        disabled={heatmapRequested}
+        onAction={(action) => dispatch({ type: 'advancedOptionsChanged', action })}
+      >
+        <TimeSlider
+          minutes={state.minutes}
+          onChange={(minutes) => dispatch({ type: 'setMinutes', minutes })}
+          intervalMinutes={state.advancedOptions.intervalMinutes}
+          scaleMaximumMinutes={state.advancedOptions.scaleMaximumMinutes}
+          selectionMode={state.advancedOptions.selectionMode}
+          minimumMinutes={state.advancedOptions.minimumMinutes}
+          areaPercentage={
+            state.advancedOptions.showAreaPercentage && !heatmapRequested
+              ? areaPercentage
+              : null
+          }
+          onMinimumChange={(minimumMinutes) =>
+            dispatch({
+              type: 'advancedOptionsChanged',
+              action: { type: 'minimumMinutesChanged', minimumMinutes },
+            })
+          }
+          heatmap={heatmapRequested}
+          startsCount={state.starts.length}
+          onToggleHeatmap={() => dispatch({ type: 'toggleView' })}
+        />
+      </AdvancedOptions>
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )

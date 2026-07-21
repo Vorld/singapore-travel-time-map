@@ -6,9 +6,10 @@ See how far you can get in Singapore by public transport and walking, from any s
 point, within a chosen amount of time.
 
 Pick where you stay, drag the time slider, and the reachable area draws itself
-on the map. Add more starting points to find where two or more people can meet. Toggle
-the heatmap to see travel times across the whole island at once; with multiple starts,
-each colour shows the longest journey from any start. Every view is a shareable URL.
+on the map. Optionally focus the boundary on places between two travel times. Add more
+starting points to find where two or more people can meet. Toggle the heatmap to see
+travel times across the whole island at once; with multiple starts, each colour shows
+the longest journey from any start. Every view is a shareable URL.
 
 ## Why I made this
 

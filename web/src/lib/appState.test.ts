@@ -24,7 +24,16 @@ describe('appReducer bootstrap', () => {
   it('starts URL hydration with the requested time and view', () => {
     const state = appReducer(
       { ...INITIAL_APP_STATE, status: 'error', error: 'old error' },
-      { type: 'bootstrapStarted', minutes: 60, view: 'heatmap' },
+      {
+        type: 'bootstrapStarted',
+        minutes: 60,
+        view: 'heatmap',
+        intervalMinutes: 15,
+        scaleMaximumMinutes: 90,
+        selectionMode: 'within',
+        minimumMinutes: 15,
+        showAreaPercentage: true,
+      },
     )
 
     expect(state).toMatchObject({
@@ -32,6 +41,7 @@ describe('appReducer bootstrap', () => {
       view: 'heatmap',
       status: 'loading',
       error: '',
+      advancedOptions: { showAreaPercentage: true },
     })
   })
 
@@ -200,4 +210,277 @@ describe('appReducer view controls', () => {
     expect(reach.view).toBe('reach')
   })
 
+  it('applies an interval change without changing starts or view', () => {
+    const original = stateWithStarts(makeStart(1))
+    const state = appReducer(original, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'intervalChanged', intervalMinutes: 5 },
+    })
+
+    expect(state.advancedOptions).toEqual({
+      ...original.advancedOptions,
+      intervalMinutes: 5,
+    })
+    expect(state.starts).toBe(original.starts)
+    expect(state.minutes).toBe(original.minutes)
+    expect(state.view).toBe(original.view)
+  })
+
+  it('extends the slider maximum without changing valid bounds', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'scaleMaximumChanged', scaleMaximumMinutes: 150 },
+    })
+
+    expect(state).toMatchObject({
+      minutes: 45,
+      advancedOptions: {
+        intervalMinutes: 15,
+        scaleMaximumMinutes: 150,
+        minimumMinutes: 15,
+      },
+    })
+  })
+
+  it('clamps an extended Between range when returning to 90 minutes', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 150,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          scaleMaximumMinutes: 150,
+          selectionMode: 'between',
+          minimumMinutes: 120,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'scaleMaximumChanged', scaleMaximumMinutes: 90 },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 90,
+      advancedOptions: {
+        scaleMaximumMinutes: 90,
+        selectionMode: 'between',
+        minimumMinutes: 75,
+      },
+    })
+  })
+
+  it('allows the selected time to reach the active extended maximum', () => {
+    const extended = {
+      ...INITIAL_APP_STATE,
+      advancedOptions: {
+        ...INITIAL_APP_STATE.advancedOptions,
+        scaleMaximumMinutes: 150 as const,
+      },
+    }
+
+    expect(appReducer(extended, { type: 'setMinutes', minutes: 150 }).minutes).toBe(
+      150,
+    )
+  })
+
+  it('preserves valid bounds on a finer interval and clamps to a higher minimum', () => {
+    const finer = appReducer(INITIAL_APP_STATE, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'intervalChanged', intervalMinutes: 1 },
+    })
+    const clamped = appReducer(
+      {
+        ...finer,
+        minutes: 0,
+        advancedOptions: { ...finer.advancedOptions, minimumMinutes: 0 },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'intervalChanged', intervalMinutes: 15 },
+      },
+    )
+
+    expect(finer).toMatchObject({
+      minutes: 45,
+      advancedOptions: { intervalMinutes: 1, minimumMinutes: 15 },
+    })
+    expect(clamped).toMatchObject({
+      minutes: 15,
+      advancedOptions: { intervalMinutes: 15, minimumMinutes: 15 },
+    })
+  })
+
+  it('repairs a Between range that collapses on a coarser interval', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 7,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          intervalMinutes: 1,
+          selectionMode: 'between',
+          minimumMinutes: 6,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'intervalChanged', intervalMinutes: 5 },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 10,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 5,
+      },
+    })
+  })
+
+  it('creates a valid range when Between is selected at the first time stop', () => {
+    const state = appReducer(
+      { ...INITIAL_APP_STATE, minutes: 15 },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'selectionModeChanged', selectionMode: 'between' },
+      },
+    )
+
+    expect(state.minutes).toBe(30)
+    expect(state.advancedOptions).toMatchObject({
+      selectionMode: 'between',
+      minimumMinutes: 15,
+    })
+  })
+
+  it('creates a fine-grained Between range from true zero', () => {
+    const state = appReducer(
+      {
+        ...INITIAL_APP_STATE,
+        minutes: 0,
+        advancedOptions: {
+          ...INITIAL_APP_STATE.advancedOptions,
+          intervalMinutes: 5,
+          minimumMinutes: 0,
+        },
+      },
+      {
+        type: 'advancedOptionsChanged',
+        action: { type: 'selectionModeChanged', selectionMode: 'between' },
+      },
+    )
+
+    expect(state).toMatchObject({
+      minutes: 5,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 0,
+      },
+    })
+  })
+
+  it('clamps the active range handle and remembers the lower bound in Within mode', () => {
+    const between = {
+      ...INITIAL_APP_STATE,
+      minutes: 60,
+      advancedOptions: {
+        ...INITIAL_APP_STATE.advancedOptions,
+        selectionMode: 'between' as const,
+        minimumMinutes: 30,
+      },
+    }
+    const lowerClamped = appReducer(between, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'minimumMinutesChanged', minimumMinutes: 75 },
+    })
+    const upperClamped = appReducer(between, { type: 'setMinutes', minutes: 15 })
+    const within = appReducer(between, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'selectionModeChanged', selectionMode: 'within' },
+    })
+    const restored = appReducer(within, {
+      type: 'advancedOptionsChanged',
+      action: { type: 'selectionModeChanged', selectionMode: 'between' },
+    })
+
+    expect(lowerClamped.advancedOptions.minimumMinutes).toBe(45)
+    expect(lowerClamped.minutes).toBe(60)
+    expect(upperClamped.advancedOptions.minimumMinutes).toBe(30)
+    expect(upperClamped.minutes).toBe(45)
+    expect(within).toMatchObject({
+      minutes: 60,
+      advancedOptions: { selectionMode: 'within', minimumMinutes: 30 },
+    })
+    expect(restored).toMatchObject({
+      minutes: 60,
+      advancedOptions: { selectionMode: 'between', minimumMinutes: 30 },
+    })
+  })
+
+  it('hydrates valid Between-mode bounds', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 75,
+      view: 'reach',
+      intervalMinutes: 15,
+      scaleMaximumMinutes: 90,
+      selectionMode: 'between',
+      minimumMinutes: 30,
+      showAreaPercentage: false,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 75,
+      advancedOptions: { selectionMode: 'between', minimumMinutes: 30 },
+    })
+  })
+
+  it('hydrates fine-grained bounds and interval state', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 47,
+      view: 'heatmap',
+      intervalMinutes: 1,
+      scaleMaximumMinutes: 90,
+      selectionMode: 'between',
+      minimumMinutes: 7,
+      showAreaPercentage: false,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 47,
+      view: 'heatmap',
+      advancedOptions: {
+        intervalMinutes: 1,
+        selectionMode: 'between',
+        minimumMinutes: 7,
+      },
+    })
+  })
+
+  it('hydrates a shared fine-grained range starting at zero', () => {
+    const state = appReducer(INITIAL_APP_STATE, {
+      type: 'bootstrapStarted',
+      minutes: 5,
+      view: 'reach',
+      intervalMinutes: 5,
+      scaleMaximumMinutes: 90,
+      selectionMode: 'between',
+      minimumMinutes: 0,
+      showAreaPercentage: true,
+    })
+
+    expect(state).toMatchObject({
+      minutes: 5,
+      advancedOptions: {
+        intervalMinutes: 5,
+        selectionMode: 'between',
+        minimumMinutes: 0,
+        showAreaPercentage: true,
+      },
+    })
+  })
 })
